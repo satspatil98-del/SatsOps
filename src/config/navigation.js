@@ -32,10 +32,10 @@ export const NAV_ITEMS = Object.freeze([
     phase: 3,
     description: 'Your day and week, planned around fixed commitments.',
     planned: [
-      'Automatic daily schedule that fits tasks into your free time',
-      'Day and week views combining classes, work and tasks',
-      'Free-slot detection with buffers between commitments',
-      'Drag to adjust any block the planner suggests',
+      'Calendar with day, week and month views, and a swipeable agenda on phones',
+      'Free time between commitments, and Plan my day to fit tasks into it',
+      'Add from file: PDF, Excel, CSV or Word timetables, updated by re-uploading',
+      'Export to Google or Apple Calendar, and a shareable “My week” card',
     ],
   },
   {

@@ -253,12 +253,13 @@ satsops/
 | **0** | Requirements analysis, architecture, conventions | ✅ Approved |
 | **1** | Scaffold, design tokens, app shell and navigation, dashboard with sample data (interactive task and habit completion with XP), responsive layout, light and dark themes, tests | ✅ Done |
 | **2** | Tasks (create, edit, delete, prioritise, filter), **Add from photo (Smart Capture v1)**, one-off dated events such as exams, and Fixed Timetable (manual weekly entry) | ✅ Done |
-| 3 | My Schedule: free-slot detection, daily schedule generation, day and week views | ⏳ Next, awaiting approval |
+| **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | ⏳ Next. Scope agreed 11 Dec 2026, plan awaiting approval |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
 | 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | Planned |
-| 7 | Smart Capture v2: AI extraction via a server function (replaces in-browser OCR behind the same interface), plus timetable import from Excel, PDF and images, each with a review step | Planned |
+| 7 | Smart Capture v2: AI extraction via a server function for messy photos, scans and handwriting, behind the same review step (file import itself moved to Phase 3) | Planned |
 | 8 | Notifications (in-app, then browser push) and weekly productivity reports | Planned |
+| 9 | Apps: installable web app (PWA, works offline), later App Store and Play Store builds from the same code (Capacitor) | Future. Deferred by the user on 11 Dec 2026 to focus on features |
 
 ### Phase 2 addition: Smart Capture v1 (add from a photo), as built
 
@@ -275,6 +276,36 @@ Requested on 11 Dec 2026. From **Add from photo** (on the Dashboard, Tasks and T
 **Known limits of v1:** OCR is very accurate on screenshots of digital text and weaker on angled photos of paper. Rules catch common phrasings but not every one, which is why the review step is mandatory. Phase 7 can swap OCR and extraction for an AI model behind the same `recognizeImage(file)` → `extractItems(text)` steps, so the UI does not change.
 
 **Dependency (approved with Phase 2):** `tesseract.js` 7, loaded lazily so it costs nothing until the first scan, plus `@tesseract.js-data/eng` (dev only, source of the language file). The date and detail parser is written in-house (`src/lib/capture.js`, 32 unit tests) instead of adding `chrono-node`, which defaults to US month/day dates.
+
+### Phase 3 plan (proposed 11 Dec 2026, awaiting approval)
+
+Requested by the user: file uploads that create **and update** the schedule, a calendar view, and a more attractive, easier-to-use schedule aimed at Gen Z users. The original Phase 3 (free time and daily schedule generation) stays. Built in three steps; each is tested, pushed and live before the next starts.
+
+**3a. My Schedule calendar**
+- **Views:** Day (timeline), Week (7-day time grid on desktop and tablet), Month (grid with coloured markers for exams, events, deadlines and classes) and, on phones, a **swipeable week strip with the day's agenda** below it.
+- **Content:** classes, exams and events, task due dates and planned task blocks, colour-coded by category, with "Now" and countdowns ("Exam in 3 days").
+- **Free time:** gaps between commitments shown inline ("1h 30m free"), with 10-minute buffers.
+- **Easy to use:** Today button, previous and next, swipe on mobile, keyboard shortcuts on desktop (T, arrows, D/W/M). Tap any item to edit it with the existing dialogs.
+- **Look:** bold category colours on clean surfaces, smooth view transitions, strong dark mode. Premium, not childish: no emoji or confetti (see §5).
+
+**3b. Add from file (extends Add from photo)**
+| File | How it is read (in the browser, nothing uploaded) |
+|---|---|
+| Images | Existing OCR |
+| PDF | Text PDFs: text and table positions via **PDF.js** (`pdfjs-dist`, Mozilla, Apache-2.0, loaded only when a PDF is opened). Scanned PDFs: pages rendered and read with the existing OCR |
+| Excel (.xlsx), CSV | In-house readers (CSV parser, and a small .xlsx reader using the browser's built-in unzip). No spreadsheet library: the npm SheetJS build is outdated |
+| Word (.docx) | Text and tables, with the same in-house reader |
+
+- **Two kinds of content are recognised:** a **weekly timetable** (days across, times down, or the reverse; or a list with Day / Time / Subject / Room columns), which becomes recurring classes; and **dated items** (exam schedules, notices, deadlines), which become exams, events and tasks through the existing extractor.
+- **Updating by re-importing:** imported classes remember which file they came from. Uploading a newer version shows a **change review**: New, Changed (for example "moved from Tue 9:00 to Wed 11:00"), Unchanged and Removed, each with a tick box. Nothing changes until confirmed.
+- **Data:** schema v3 adds `source` (`manual`, `photo`, `file`) and the source file name to fixed events and events, with a migration.
+
+**3c. Plan my day, export and share**
+- **Plan my day:** fits open tasks into free time by urgency (overdue, due date, priority) and size, respecting your day start and end. You can accept, regenerate or adjust any block (drag on desktop, move buttons on mobile).
+- **Export:** download your schedule as an `.ics` file for Google Calendar or Apple Calendar.
+- **Share card:** a clean "My week" image to save or share on WhatsApp or Instagram stories, drawn in-house.
+
+**New dependency to approve:** `pdfjs-dist` only. Everything else is in-house, following the dependency policy.
 
 ### Phase 2 definition of done (all met ✅)
 - Lint, 155 tests and the build pass.
@@ -329,7 +360,8 @@ Requested on 11 Dec 2026. From **Add from photo** (on the Dashboard, Tasks and T
 
 ## 9. Pending work and open questions
 
-- [ ] **Approval to start Phase 3**: My Schedule (free-slot detection, daily schedule generation, day and week views).
+- [ ] **Approval of the Phase 3 plan** (above), including the `pdfjs-dist` dependency and the 3a → 3b → 3c order.
+- [ ] Confirm what "easier to fetch it down" means: read as export/download (`.ics` and share card). Adjust if it meant something else.
 - [ ] Phase 5: automatic achievement unlocking. Phase 1 displays seeded unlocks only.
 - [ ] Phase 3: replace the seeded schedule blocks with generated ones.
 - [ ] Phase 7: decide whether to keep in-browser OCR or move to a vision model via an Edge Function (better on photos of paper and handwriting).
@@ -346,3 +378,4 @@ Requested on 11 Dec 2026. From **Add from photo** (on the Dashboard, Tasks and T
 | 2026-12-11 | Architecture approved. Phase 1 built and verified: scaffold, design system, app shell, interactive dashboard, settings, sample data, 72 tests. P2 colour changed from amber to orange so gold stays exclusive to XP. |
 | 2026-12-11 | Phase 2 built and verified: Tasks page and dialog, Add from photo (tesseract.js OCR + in-house extractor, review step, revision tasks), one-off events, Fixed Timetable page, dashboard integration, schema v2 with migration, 155 tests. |
 | 2026-12-11 | Code pushed to GitHub (`satspatil98-del/SatsOps`, public). GitHub Pages deployment added: the workflow runs lint and tests, builds for `/SatsOps/` and publishes to https://satspatil98-del.github.io/SatsOps/. Router basename and asset paths now follow the base path. |
+| 2026-12-11 | Phase 3 scope expanded at the user's request: calendar views, Gen Z-friendly design, Add from file (PDF, Excel/CSV, Word, images) with update-by-reimport (moved from Phase 7), export and share card. Installable and store apps deferred to a new Phase 9. |
