@@ -1,15 +1,15 @@
 import { afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
-// jsdom has no matchMedia; default to a light-scheme, non-matching query.
-if (!window.matchMedia) {
-  window.matchMedia = (query) => ({
-    matches: false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })
-}
+// Media queries never match, so tests get the phone layout and the light
+// scheme. (jsdom's own matchMedia would measure a 1024px-wide window.)
+// A test can replace window.matchMedia to check wider layouts.
+window.matchMedia = (query) => ({
+  matches: false,
+  media: query,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+})
 
 // jsdom doesn't implement scrolling (used by <ScrollRestoration>).
 window.scrollTo = () => {}
