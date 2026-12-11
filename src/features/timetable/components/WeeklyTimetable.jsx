@@ -3,7 +3,7 @@ import { Card, CardHeader } from '../../../components/ui/Card.jsx'
 import { cn } from '../../../lib/cn.js'
 import { formatTime } from '../../../lib/dates.js'
 import { groupFixedEventsByDay } from '../../../lib/timetable.js'
-import { CATEGORY_STYLES } from './timetableStyles.js'
+import { CATEGORY_STYLES } from '../../../components/timetable/timetableStyles.js'
 
 function Block({ fixedEvent, onEdit, compact }) {
   return (

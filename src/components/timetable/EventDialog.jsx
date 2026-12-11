@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { Button } from '../../../components/ui/Button.jsx'
-import { Dialog, DialogBody, DialogFooter } from '../../../components/ui/Dialog.jsx'
-import { Field, TextArea, TextInput } from '../../../components/ui/FormControls.jsx'
-import { SegmentedControl } from '../../../components/ui/SegmentedControl.jsx'
-import { EVENT_TYPES, validateEventInput } from '../../../lib/timetable.js'
-import { useAppActions } from '../../../state/hooks.js'
+import { Button } from '../ui/Button.jsx'
+import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog.jsx'
+import { Field, TextArea, TextInput } from '../ui/FormControls.jsx'
+import { SegmentedControl } from '../ui/SegmentedControl.jsx'
+import { EVENT_TYPES, validateEventInput } from '../../lib/timetable.js'
+import { useAppActions } from '../../state/hooks.js'
 
 /** Add or edit a one-off dated event such as an exam. */
 export function EventDialog({ isOpen, onClose, event = null, defaultDate }) {

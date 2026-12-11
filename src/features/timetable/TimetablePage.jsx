@@ -6,9 +6,9 @@ import { Button } from '../../components/ui/Button.jsx'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
 import { getDayOfWeek } from '../../lib/dates.js'
 import { useEvents, useFixedEvents, useToday } from '../../state/hooks.js'
-import { EventDialog } from './components/EventDialog.jsx'
+import { EventDialog } from '../../components/timetable/EventDialog.jsx'
 import { EventsList } from './components/EventsList.jsx'
-import { FixedEventDialog } from './components/FixedEventDialog.jsx'
+import { FixedEventDialog } from '../../components/timetable/FixedEventDialog.jsx'
 import { WeeklyTimetable } from './components/WeeklyTimetable.jsx'
 
 export function TimetablePage() {

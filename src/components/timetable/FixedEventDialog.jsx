@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { Button } from '../../../components/ui/Button.jsx'
-import { Dialog, DialogBody, DialogFooter } from '../../../components/ui/Dialog.jsx'
-import { Field, SelectInput, TextInput } from '../../../components/ui/FormControls.jsx'
-import { cn } from '../../../lib/cn.js'
-import { FIXED_EVENT_CATEGORIES, validateFixedEventInput, WEEK_DAYS } from '../../../lib/timetable.js'
-import { useAppActions } from '../../../state/hooks.js'
+import { Button } from '../ui/Button.jsx'
+import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog.jsx'
+import { Field, SelectInput, TextInput } from '../ui/FormControls.jsx'
+import { cn } from '../../lib/cn.js'
+import { FIXED_EVENT_CATEGORIES, validateFixedEventInput, WEEK_DAYS } from '../../lib/timetable.js'
+import { useAppActions } from '../../state/hooks.js'
 
 /** Add or edit a recurring weekly commitment. */
 export function FixedEventDialog({ isOpen, onClose, fixedEvent = null }) {

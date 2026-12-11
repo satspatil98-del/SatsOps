@@ -1,25 +1,14 @@
 import { CalendarDays, CalendarOff, GraduationCap, Lock, MapPin } from 'lucide-react'
 import { PRIORITY_STYLES } from '../../../components/tasks/priorityStyles.js'
+import { NowMarker } from '../../../components/timetable/NowMarker.jsx'
 import { Badge } from '../../../components/ui/Badge.jsx'
 import { Card, CardHeader } from '../../../components/ui/Card.jsx'
 import { CardLink } from '../../../components/ui/CardLink.jsx'
 import { EmptyState } from '../../../components/ui/EmptyState.jsx'
 import { cn } from '../../../lib/cn.js'
-import { formatTime, minutesToTime } from '../../../lib/dates.js'
+import { formatTime } from '../../../lib/dates.js'
 import { getTimelineStatus } from '../../../lib/schedule.js'
 import { useDashboardData } from '../useDashboardData.js'
-
-function NowMarker({ nowMinutes }) {
-  return (
-    <li className="relative flex items-center gap-3 py-1" aria-label="Current time">
-      <span className="w-[58px] shrink-0 text-right text-[11.5px] font-semibold text-brand-600 dark:text-brand-300 tabular">
-        {formatTime(minutesToTime(nowMinutes))}
-      </span>
-      <span className="relative z-10 size-2.5 shrink-0 rounded-full bg-brand-500 ring-4 ring-brand-500/15" aria-hidden="true" />
-      <span className="h-px flex-1 bg-brand-500/50" aria-hidden="true" />
-    </li>
-  )
-}
 
 const DOT_CLASSES = {
   fixed: 'bg-zinc-400 dark:bg-zinc-500',
