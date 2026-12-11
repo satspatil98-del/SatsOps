@@ -116,6 +116,12 @@ Spelling: UI copy uses **British English** ("organise", "colour"). Code identifi
 - Visual check: run `npm run build && npx vite preview`, then use Playwright (pre-installed in the cloud environment, **not** a project dependency) to screenshot 390, 820 and 1440px widths in light and dark themes. Check for console errors and horizontal overflow on mobile.
 - Report failures honestly. Never weaken a test to make it pass.
 
+## Deployment
+
+- Pushing to `main` runs `.github/workflows/deploy.yml`: lint, tests, `npm run build` with `BASE_PATH=/<repo>/`, then GitHub Pages. A failed check means nothing is published.
+- The app must work from a sub-path. Use `import.meta.env.BASE_URL` for files in `public/`, router links for pages, and never a hard-coded `/…` URL. `src/lib/routing.js` sets the router's basename (it also accepts the address in lower case). `404.html` is a copy of `index.html`, so deep links load the app.
+- To check a sub-path build locally: `BASE_PATH=/SatsOps/ npm run build`, then serve `dist/` under `/SatsOps/`.
+
 ## Git
 
 - Commit messages use Conventional Commits: `feat(dashboard): add XP bar`, `fix(tasks): …`, `docs: …`, `chore: …`.

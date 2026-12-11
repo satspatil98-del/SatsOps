@@ -145,6 +145,7 @@ satsops/
 ├── vite.config.js                # Vite + React + Tailwind + Vitest config
 ├── eslint.config.js
 ├── CLAUDE.md · PROJECT_CONTEXT.md · README.md
+├── .github/workflows/deploy.yml  # Lint + test + build, then publish to GitHub Pages
 ├── docs/screenshots/             # Reference screenshots of the current UI
 ├── public/
 │   ├── favicon.svg
@@ -329,7 +330,6 @@ Requested on 11 Dec 2026. From **Add from photo** (on the Dashboard, Tasks and T
 ## 9. Pending work and open questions
 
 - [ ] **Approval to start Phase 3**: My Schedule (free-slot detection, daily schedule generation, day and week views).
-- [ ] Create a GitHub repository so the code persists beyond this cloud session.
 - [ ] Phase 5: automatic achievement unlocking. Phase 1 displays seeded unlocks only.
 - [ ] Phase 3: replace the seeded schedule blocks with generated ones.
 - [ ] Phase 7: decide whether to keep in-browser OCR or move to a vision model via an Edge Function (better on photos of paper and handwriting).
@@ -345,3 +345,4 @@ Requested on 11 Dec 2026. From **Add from photo** (on the Dashboard, Tasks and T
 | 2026-12-11 | Smart Capture v1 (add a task from a photo, in-browser OCR) and one-off dated events added to Phase 2 scope at the user's request. Phase 7 becomes Smart Capture v2 (AI extraction) plus timetable import. |
 | 2026-12-11 | Architecture approved. Phase 1 built and verified: scaffold, design system, app shell, interactive dashboard, settings, sample data, 72 tests. P2 colour changed from amber to orange so gold stays exclusive to XP. |
 | 2026-12-11 | Phase 2 built and verified: Tasks page and dialog, Add from photo (tesseract.js OCR + in-house extractor, review step, revision tasks), one-off events, Fixed Timetable page, dashboard integration, schema v2 with migration, 155 tests. |
+| 2026-12-11 | Code pushed to GitHub (`satspatil98-del/SatsOps`, public). GitHub Pages deployment added: the workflow runs lint and tests, builds for `/SatsOps/` and publishes to https://satspatil98-del.github.io/SatsOps/. Router basename and asset paths now follow the base path. |

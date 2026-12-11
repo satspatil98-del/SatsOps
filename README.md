@@ -2,6 +2,8 @@
 
 A personalised lifestyle-planning app for students, working professionals and freelancers. It brings fixed schedules, tasks, habits and goals into one daily plan, and adds a restrained XP and levelling system that rewards follow-through.
 
+**Live app:** https://satspatil98-del.github.io/SatsOps/ (sample data; anything you add stays in your own browser)
+
 ![Dashboard](docs/screenshots/dashboard-desktop.png)
 
 ## Status
@@ -36,6 +38,10 @@ npm run dev        # http://localhost:5173
 Data is stored in your browser's `localStorage`. To start over, use **Settings → Reset sample data**.
 
 `npm run dev` and `npm run build` first copy the OCR engine and English language data into `public/ocr/` (about 7 MB, served locally, downloaded by the browser on the first scan only).
+
+## Deployment
+
+Every push to `main` runs lint and tests in GitHub Actions and, if they pass, publishes the site to GitHub Pages (`.github/workflows/deploy.yml`). One-time setup: **Settings → Pages → Source: GitHub Actions**. The build uses `BASE_PATH=/SatsOps/` so the app runs from the repository's sub-path.
 
 ## Tech stack
 
