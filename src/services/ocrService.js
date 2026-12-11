@@ -1,0 +1,99 @@
+/**
+ * Text recognition (OCR) for Smart Capture, running entirely in the browser.
+ * tesseract.js is loaded on demand so it isn't part of the main bundle, and its
+ * engine + English model are self-hosted under /ocr (see scripts/copy-ocr-assets.mjs).
+ */
+
+const MAX_SIDE = 2400
+const SMALL_SIDE = 1200
+
+let workerPromise = null
+let reportProgress = null
+
+const assetUrl = (path) => new URL(`${import.meta.env.BASE_URL}ocr/${path}`, window.location.href).href
+
+const STAGE_RANGES = {
+  'loading tesseract core': [0, 0.15],
+  'initializing tesseract': [0.15, 0.2],
+  'loading language traineddata': [0.2, 0.4],
+  'initializing api': [0.4, 0.45],
+  'recognizing text': [0.45, 1],
+}
+
+function handleLog({ status, progress }) {
+  const range = STAGE_RANGES[status]
+  if (!range || !reportProgress) return
+  const [from, to] = range
+  reportProgress({
+    stage: status === 'recognizing text' ? 'reading' : 'loading',
+    progress: from + (to - from) * (progress ?? 0),
+  })
+}
+
+async function getWorker() {
+  if (!workerPromise) {
+    workerPromise = import('tesseract.js').then(({ createWorker, OEM }) =>
+      createWorker('eng', OEM.LSTM_ONLY, {
+        workerPath: assetUrl('worker.min.js'),
+        corePath: assetUrl(''),
+        langPath: assetUrl('lang'),
+        gzip: true,
+        logger: handleLog,
+      }),
+    )
+    workerPromise.catch(() => {
+      workerPromise = null
+    })
+  }
+  return workerPromise
+}
+
+/** Scale the image so text is a comfortable size for OCR (upscale small screenshots, shrink huge photos). */
+async function prepareImage(file) {
+  const bitmap = await createImageBitmap(file)
+  const longest = Math.max(bitmap.width, bitmap.height)
+  const scale = longest > MAX_SIDE ? MAX_SIDE / longest : longest < SMALL_SIDE ? 2 : 1
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#fff' // flatten transparency onto white
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close?.()
+  return canvas
+}
+
+/**
+ * Read the text in an image.
+ * @param {File | Blob} file
+ * @param {{ onProgress?: ({ stage: 'loading' | 'reading', progress: number }) => void }} options
+ * @returns {Promise<{ text: string, confidence: number }>}
+ */
+export async function recognizeImage(file, { onProgress } = {}) {
+  reportProgress = onProgress ?? null
+  try {
+    onProgress?.({ stage: 'loading', progress: 0 })
+    const [worker, image] = await Promise.all([getWorker(), prepareImage(file)])
+    const { data } = await worker.recognize(image)
+    onProgress?.({ stage: 'reading', progress: 1 })
+    return { text: data.text ?? '', confidence: data.confidence ?? 0 }
+  } finally {
+    reportProgress = null
+  }
+}
+
+/** Stop any recognition in progress and free the worker (e.g. when the user cancels). */
+export async function cancelRecognition() {
+  const pending = workerPromise
+  workerPromise = null
+  reportProgress = null
+  if (pending) {
+    try {
+      const worker = await pending
+      await worker.terminate()
+    } catch {
+      // The worker never started; nothing to stop.
+    }
+  }
+}

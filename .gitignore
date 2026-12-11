@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+*.local
+.env*
+.DS_Store
+*.log
+
+# Self-hosted OCR engine, copied from node_modules by scripts/copy-ocr-assets.mjs
+public/ocr

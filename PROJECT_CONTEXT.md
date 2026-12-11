@@ -1,0 +1,347 @@
+# SatsOps: Project Context
+
+> **Status:** Phase 2 is **complete**: Tasks, Add from photo (Smart Capture v1), exams and one-off events, and the Fixed Timetable, on top of Phase 1 (scaffold, design system, app shell, dashboard). Phase 3 (My Schedule) has not started and needs approval.
+> **Last updated:** 11 December 2026
+
+This document is the single source of truth for *what* SatsOps is, *why* it is built the way it is, and *where* it stands. Update it at the end of every feature (see `CLAUDE.md`).
+
+---
+
+## 1. Product vision
+
+SatsOps is a personalised lifestyle-planning web application. It helps students, working professionals, freelancers and other individuals organise their daily lives. It combines the fixed parts of a week (classes, shifts, meetings) with the flexible parts (tasks, habits, goals) and turns the result into a realistic daily plan.
+
+A restrained, game-inspired progression system (XP, levels, achievements) rewards follow-through without making the product feel childish.
+
+**North-star outcome:** users finish more of what they planned and keep a healthy balance between productivity, personal development and lifestyle.
+
+### Core user capabilities
+
+| # | Capability | Notes |
+|---|---|---|
+| 1 | Upload existing fixed schedules | PDF, Excel and image, with manual entry as the fallback |
+| 2 | Add personal and professional tasks | Priority, due date, estimated duration and category |
+| 3 | Manage daily activities | A day view that combines fixed blocks and flexible tasks |
+| 4 | Organise available time | Free-slot detection and daily schedule generation |
+| 5 | Track habits and goals | Streaks, check-ins and milestone progress |
+| 6 | Earn XP for completing activities | Every XP change is recorded in an append-only ledger |
+| 7 | Level up and unlock achievements | Rank titles, badges and progress bars |
+
+---
+
+## 2. Requirements analysis
+
+### 2.1 Target users and occupation types
+
+The occupation type changes **defaults**, not features. All users get the same app, with different starting templates.
+
+| Occupation | Typical fixed schedule | Default emphasis |
+|---|---|---|
+| Student | Lectures, labs, exams | Study blocks, assignment deadlines, exam prep |
+| Working professional | Office hours, recurring meetings | Deep work, commute, work–life balance |
+| Freelancer | Few fixed blocks, client calls | Client projects, billable focus time, flexible days |
+| Other | User-defined | A blank template |
+
+### 2.2 Functional areas mapped to the domain
+
+| Requirement | Domain area | Phase |
+|---|---|---|
+| Dashboard overview | Aggregates every area | 1 |
+| Navigation and app shell | Layout | 1 |
+| Personal task creation and prioritisation | Tasks | 2 |
+| Fixed and flexible schedules (manual entry) | Timetable | 2 |
+| Daily schedule generation | Scheduling engine | 3 |
+| Habit tracking | Habits | 4 |
+| Goals | Goals | 4 |
+| XP, levels and badges (full engine) | Gamification | 5 |
+| Multiple users and occupation onboarding | Auth and profiles (Supabase) | 6 |
+| PDF, Excel and image timetable uploads | Import pipeline | 7 |
+| Notifications | Notifications | 8 |
+| Weekly productivity reports | Reporting | 8 |
+
+### 2.3 Core domain model (draft)
+
+Every entity carries `id` (UUID), `userId`, `createdAt` and `updatedAt` from day one, so the move to Supabase in Phase 6 does not need a data reshape.
+
+| Entity | Key fields | Notes |
+|---|---|---|
+| **UserProfile** | name, occupationType, timezone, dayStart, dayEnd, theme | `dayStart` and `dayEnd` bound schedule generation |
+| **FixedEvent** | title, category, daysOfWeek[], startTime, endTime, location, validFrom, validTo, source (`manual` / `upload`) | A recurring weekly block, such as a lecture or a shift |
+| **Task** | title, notes, priority (P1–P4), dueDate, estimatedMinutes, category, status, completedAt | A flexible item the scheduler places into free time |
+| **Event** | title, type (`exam` / `event`), date, startTime?, endTime?, location, notes, source (`manual` / `photo`), linkedTaskIds[] | A one-off dated commitment, such as an exam. No start time means all day. Deadlines are stored as tasks, not events. Added in Phase 2 (schema v2) |
+| **ScheduleBlock** | date, startTime, endTime, kind (`fixed` / `task` / `break`), refId | A generated day plan that the user can override |
+| **Habit** | title, frequency (daily / weekdays / n-per-week), targetPerPeriod, log[] (dates) | Streaks are derived from the log, never stored |
+| **Goal** | title, description, targetDate, milestones[], linkedTaskIds[], linkedHabitIds[] | Progress is derived from milestones and links |
+| **XpEvent** | sourceType, sourceId, amount (±), reason, occurredAt | An append-only ledger. Total XP and level are derived from it |
+| **Achievement** | key, title, description, icon, tier, criteria | Static definitions held in code |
+| **UserAchievement** | achievementKey, unlockedAt | Unlock records |
+| **Notification** | type, title, body, scheduledFor, readAt | Phase 8 |
+
+### 2.4 Key risks and how the design handles them
+
+| Risk | Mitigation |
+|---|---|
+| **Timetable uploads vary wildly** (scanned images, merged Excel cells, multi-week PDFs) | Normalise every upload into `FixedEvent` drafts, then require a review-and-confirm grid before saving. Manual entry always works. Ship Excel first, then PDF, then image. |
+| **Schedule generation can feel arbitrary** | Use a deterministic, explainable greedy algorithm (Phase 3). Every placement has a reason, and the user can override any block. |
+| **XP can be gamed or drift out of sync** | Use an append-only XP ledger. Un-completing a task writes a negative entry, and totals are always recomputed from the ledger. |
+| **Backend lock-in or a painful migration** | Put all data access behind an async service layer now. Phase 6 swaps the implementation, not the call sites. |
+| **Time zones and "today"** | Store calendar dates as local `YYYY-MM-DD` strings, store instants as ISO timestamps, and keep the user's timezone on the profile. |
+| **The gamification looks childish** | Use one restrained gold accent, thin progress bars, rank titles instead of cartoon badges, and no confetti by default. |
+
+---
+
+## 3. Technical decisions (approved 11 Dec 2026)
+
+| # | Decision | Choice | Why |
+|---|---|---|---|
+| T1 | Build tool | **Vite 8** + `@vitejs/plugin-react` | Fast development server, and it is the standard for React SPAs |
+| T2 | UI library | **React 19**, JavaScript (no TypeScript, by brief) | Per the brief. JSDoc on service functions documents data shapes |
+| T3 | Routing | **React Router 8** (`react-router` package) in *data mode*: `createBrowserRouter` + `RouterProvider` | Nested layout routes for the app shell. Framework mode (SSR and file routes) is unnecessary for an SPA. `react-router-dom` is now a legacy alias |
+| T4 | Styling | **Tailwind CSS 4** via `@tailwindcss/vite`. Semantic tokens (`bg-surface`, `text-ink`, `border-line` …) are CSS variables that flip between themes, plus `brand-*` and `xp-*` palettes in `@theme` | No config file needed. Most components need no `dark:` variants, and re-branding happens in one place |
+| T5 | Icons | **lucide-react**, imported per icon | Tree-shakeable, with a consistent 1.5px stroke style |
+| T6 | Typography | **Inter Variable**, self-hosted via `@fontsource-variable/inter` | Linear- and Notion-like typography, with no external font request. Tabular numbers for stats |
+| T7 | State | **React Context + `useReducer`** in one `AppDataProvider`, with separate state and actions contexts and selector hooks (`useTasks`, `useXp` and so on) | The data is small and local. Redux or Zustand is unjustified until real-time sync exists. Action functions are stable, read the latest state through a ref, and ignore repeat clicks while an update is in flight |
+| T8 | Data access | An **async service layer** (`src/services/*`) backed by a `localStorage` repository, seeded with sample data | Interactions persist across reloads now. Supabase replaces the repository in Phase 6 with the same async signatures |
+| T9 | Domain logic | **Pure functions** in `src/lib/` (XP, levels, streaks, dates, and later scheduling) | Unit-testable with no UI, and reusable server-side later |
+| T10 | Animations | **Tailwind transitions and CSS keyframes only**, respecting `prefers-reduced-motion` | Subtle motion is the goal, so Framer Motion is not needed |
+| T11 | Charts | **Hand-built SVG and CSS bars** for the dashboard | The charts are small. Revisit a chart library in Phase 8 (reports) |
+| T12 | Dates | **Native `Intl` and `Date`** plus small helpers in `src/lib/dates.js` | Avoids date-fns or dayjs until recurrence logic demands it |
+| T13 | Class names | A 5-line `cn()` helper | Avoids adding `clsx` and `tailwind-merge` |
+| T14 | Testing | **Vitest** + **React Testing Library** (+ `@testing-library/dom`) + **jsdom** (dev only), plus headless-browser screenshots at three breakpoints. `jest-dom` and `user-event` were left out to keep dependencies minimal | Logic is unit-tested. Key components get smoke tests. Responsive layout is visually verified |
+| T15 | Linting | ESLint flat config, as shipped with the Vite React template | Catches hook-rule and unused-code mistakes. Prettier is optional and deferred |
+| T16 | IDs | `crypto.randomUUID()` | Matches Supabase `uuid` primary keys |
+| T17 | Backend | **None until Phase 6** (Supabase: Auth, Postgres with Row-Level Security, Storage for uploads, Edge Functions for parsing) | Per the brief. The data model is already multi-user-shaped |
+
+**Runtime requirement:** Node.js **22.22 or newer** (React Router 8 requires it).
+
+---
+
+## 4. Architecture
+
+### 4.1 Layers
+
+```
+ UI (pages, widgets, ui components)
+        │  hooks: useTasks(), useXp(), useHabits() …
+ State  (AppDataProvider: Context + useReducer)
+        │  async calls
+ Services (tasksService, habitsService, xpService …)
+        │
+ Repository: localStorage now → Supabase in Phase 6
+
+ lib/ (pure domain logic: XP, levels, streaks, dates, scheduling), used by every layer above
+```
+
+Rules:
+- Components never touch `localStorage` (or, later, Supabase) directly. They go through hooks, then services.
+- Domain rules (XP amounts, level curve, streak maths) live only in `src/lib/`.
+
+### 4.2 Folder structure (as built)
+
+```
+satsops/
+├── index.html                    # Theme script prevents a light/dark flash
+├── package.json                  # Node ≥ 22.22
+├── vite.config.js                # Vite + React + Tailwind + Vitest config
+├── eslint.config.js
+├── CLAUDE.md · PROJECT_CONTEXT.md · README.md
+├── docs/screenshots/             # Reference screenshots of the current UI
+├── public/
+│   ├── favicon.svg
+│   ├── samples/exam-email.png    # "Try a sample email" image for Add from photo
+│   └── ocr/                      # OCR worker, WASM core and English data (copied by
+│                                 # scripts/copy-ocr-assets.mjs before dev/build; git-ignored)
+├── scripts/copy-ocr-assets.mjs
+└── src/
+    ├── main.jsx                  # Providers + createBrowserRouter
+    ├── routes.jsx                # Route tree (shared by app and tests)
+    ├── index.css                 # Tailwind, theme tokens, keyframes
+    ├── app.test.jsx              # Integration tests (routing + interactions)
+    ├── config/navigation.js      # Nav items + planned-feature copy per page
+    ├── components/
+    │   ├── layout/               # AppShell, Sidebar, NavItemLink, MobileTopBar, MobileDrawer,
+    │   │                         # SidebarUserCard, ThemeToggle, PageHeader, BrandMark, AppStatusScreen
+    │   ├── ui/                   # Button, IconButton, Card, CardLink, Badge, ProgressBar,
+    │   │                         # ProgressRing, StatTile, SegmentedControl, Avatar, EmptyState,
+    │   │                         # Dialog, ConfirmDialog, FormControls (Field, TextInput, TextArea,
+    │   │                         # SelectInput), formStyles.js, buttonStyles.js, toast/
+    │   ├── gamification/         # LevelBadge, XpBar, AchievementTile, achievementIcons
+    │   ├── tasks/                # TaskRow, TaskDialog, TaskCheckbox, PriorityFlag, PriorityPicker
+    │   └── capture/              # CaptureDialog, ReviewItem, captureDrafts (Add from photo)
+    ├── features/
+    │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (9 widgets)
+    │   ├── tasks/                # TasksPage, components/TaskFilters
+    │   ├── timetable/            # TimetablePage, components/ (EventsList, WeeklyTimetable,
+    │   │                         # EventDialog, FixedEventDialog, timetableStyles)
+    │   ├── settings/             # SettingsPage
+    │   └── shared/               # PlannedPage, NotFoundPage, RouteErrorPage
+    ├── state/                    # AppDataProvider, appReducer, appDataContext, hooks, useThemeClass
+    ├── services/                 # storage (localStorage), entity, appData (+ migrations), tasks,
+    │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy)
+    ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
+    ├── hooks/                    # useNow, usePageTitle, useMediaQuery
+    ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
+    │                             # schedule, timetable, capture, goals, achievements, cn
+    └── test/                     # setup.js, renderApp.jsx, fakeToday.js, fixtures/
+```
+
+**Why feature folders?** Each navigation item grows into its own set of components, hooks and logic. Grouping by feature keeps that code together and makes it easy to remove or replace a feature. Anything used by two or more features moves up to `components/` or `lib/`.
+
+---
+
+## 5. Design system (proposed)
+
+| Token | Choice |
+|---|---|
+| Typeface | Inter Variable. Sizes 12 / 13 / 14 / 16 / 20 / 24 / 30. Tight tracking on headings |
+| Neutrals | The zinc scale. Surfaces separated by 1px borders rather than heavy shadows |
+| Primary accent | Indigo (`indigo-500`/`600`), used for focus, active navigation and primary buttons |
+| XP accent | Amber/gold, used **only** for XP, levels and achievements |
+| Semantic | Emerald for success and habits, rose for danger and P1, **orange** for P2 (amber is reserved for XP), sky for P3, zinc for P4 |
+| Radius | 8px for controls, 12px for cards |
+| Motion | 150–200ms ease-out. A subtle lift on card hover, an animated XP bar fill and a slide-in toast |
+| Themes | Light (default) and dark, using CSS variables and a `.dark` class on `<html>` |
+| Layout | A 248px sidebar on desktop (≥1024px), a 72px icon rail with tooltips on tablet (768–1023px) and a top bar with a slide-over drawer on mobile (<768px). The content area is capped at 1240px |
+| Accessibility | Visible focus rings, AA contrast, icon buttons with `aria-label`, and full keyboard navigation |
+
+---
+
+## 6. Gamification model (proposed)
+
+**XP awards** (constants in `src/lib/gamification.js`):
+
+| Action | XP |
+|---|---|
+| Complete a P1 (urgent) task | 40 |
+| Complete a P2 (high) task | 25 |
+| Complete a P3 (medium) task | 15 |
+| Complete a P4 (low) task | 10 |
+| Habit check-in | 10 |
+| 7-day streak milestone | +50 |
+| 30-day streak milestone | +200 |
+| Goal milestone reached | 75 |
+| Goal completed | 250 |
+
+**Level curve:** reaching the next level from level *L* takes `100 + 50 × (L − 1)` XP. So level 2 needs 100 XP in total, level 5 needs 700 and level 10 needs 2,700. At about 120 XP a day, an active user reaches level 10 in about three weeks and level 20 in about three months.
+
+**Rank titles (Ops-themed, not childish):**
+
+| Levels | Rank |
+|---|---|
+| 1–4 | Initiate |
+| 5–9 | Operator |
+| 10–14 | Specialist |
+| 15–19 | Strategist |
+| 20–29 | Architect |
+| 30+ | Commander |
+
+**Starter achievements:**
+- First Light: complete your first task.
+- Clean Slate: finish every task planned for a day.
+- Seven Strong: keep a 7-day habit streak.
+- Deep Work: log 4 focus hours in a day.
+- Early Operator: complete a task before 8 a.m.
+- Milestone Maker: reach your first goal milestone.
+
+---
+
+## 7. Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| **0** | Requirements analysis, architecture, conventions | ✅ Approved |
+| **1** | Scaffold, design tokens, app shell and navigation, dashboard with sample data (interactive task and habit completion with XP), responsive layout, light and dark themes, tests | ✅ Done |
+| **2** | Tasks (create, edit, delete, prioritise, filter), **Add from photo (Smart Capture v1)**, one-off dated events such as exams, and Fixed Timetable (manual weekly entry) | ✅ Done |
+| 3 | My Schedule: free-slot detection, daily schedule generation, day and week views | ⏳ Next, awaiting approval |
+| 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
+| 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
+| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | Planned |
+| 7 | Smart Capture v2: AI extraction via a server function (replaces in-browser OCR behind the same interface), plus timetable import from Excel, PDF and images, each with a review step | Planned |
+| 8 | Notifications (in-app, then browser push) and weekly productivity reports | Planned |
+
+### Phase 2 addition: Smart Capture v1 (add from a photo), as built
+
+Requested on 11 Dec 2026. From **Add from photo** (on the Dashboard, Tasks and Timetable pages), the user can upload a photo or screenshot, for example an email saying there is an exam on a given date. SatsOps reads it and fills in the task, and nothing is saved until the user reviews and confirms it.
+
+| Step | How it works in Phase 2 (no backend) |
+|---|---|
+| 1. Upload | Choose, drop or paste an image (JPG/PNG/WebP/GIF/BMP, up to 15 MB), or take a photo on mobile. **Try a sample email** loads a bundled example |
+| 2. Read text | **In-browser OCR** with `tesseract.js`. The English language data is self-hosted, so the image never leaves the device. The first scan downloads about 7 MB (worker, WASM core, 2.9 MB language data) once; the language data is then cached in IndexedDB. A clear screenshot takes 1–2 seconds |
+| 3. Understand | A rule-based extractor in `src/lib/capture.js`. It finds dates (`18 Dec 2026`, `18th December`, `18/12/2026` read as **DD/MM**, `tomorrow`, `next Friday`), times and ranges (`10 am`, `14:30–17:30`), locations (`Hall B`, `Room 204`), and the item type from keywords (exam, test, quiz or viva → exam; submit, due or deadline → task; meeting, interview or seminar → event). It reads email headers (`Sent:`, `Date:`) as the reference for relative dates, and suggests a title (`Corporate Finance end-term exam`, `Submit project report`), priority and category |
+| 4. Review | One editable card per item, each with a tick box and an Exam/Event/Task switch. Uncertain fields (year assumed, ambiguous DD/MM, relative date, date in the past, exam with no time) carry a note until edited. The source sentence and the full OCR text are shown |
+| 5. Save | Exams and events become one-off events (shown on the Timetable, the dashboard timeline and "Coming up"); deadlines become tasks. Exams can add 1-hour revision tasks 5, 3 and 1 days before (on by default), linked to the exam |
+
+**Known limits of v1:** OCR is very accurate on screenshots of digital text and weaker on angled photos of paper. Rules catch common phrasings but not every one, which is why the review step is mandatory. Phase 7 can swap OCR and extraction for an AI model behind the same `recognizeImage(file)` → `extractItems(text)` steps, so the UI does not change.
+
+**Dependency (approved with Phase 2):** `tesseract.js` 7, loaded lazily so it costs nothing until the first scan, plus `@tesseract.js-data/eng` (dev only, source of the language file). The date and detail parser is written in-house (`src/lib/capture.js`, 32 unit tests) instead of adding `chrono-node`, which defaults to US month/day dates.
+
+### Phase 2 definition of done (all met ✅)
+- Lint, 155 tests and the build pass.
+- Tasks can be created, edited, deleted, prioritised and filtered. Deleting a completed task removes its XP.
+- A photo of an email produces reviewed exams, events and tasks; nothing is saved before confirmation.
+- Recurring classes and one-off exams can be added, edited and removed; exams appear on the dashboard.
+- Verified in Chromium at 390, 820 and 1440px in light and dark themes, with real OCR on the sample image.
+
+### Phase 1 definition of done (all met ✅)
+- `npm run dev`, `npm run build`, `npm run lint` and `npm test` all pass.
+- Every sidebar item routes to a page. Pages not yet built show an honest "coming in Phase N" state with **no dead buttons**.
+- On the dashboard, ticking a task or habit updates XP, the level bar and today's progress. Un-ticking reverses it. The state survives a reload.
+- Settings has two working controls: a theme toggle and "Reset sample data".
+- Screenshots have been verified at 390px, 820px and 1440px widths.
+
+---
+
+## 8. Completed features
+
+### Phase 1: foundation and dashboard (11 Dec 2026)
+- **Project setup:** Vite 8, React 19, Tailwind 4, React Router 8, lucide-react, Inter Variable. ESLint and Vitest are configured.
+- **Design system:** semantic light and dark tokens, a brand (indigo) and XP (gold) palette, and motion keyframes that respect reduced-motion settings.
+- **App shell:** a responsive sidebar, icon rail and mobile drawer (closes on Escape, backdrop click or navigation, and locks page scroll), a skip link, and a level and XP summary in the sidebar and mobile top bar.
+- **Navigation:** all 8 sections are routed. Planned sections show what is coming and in which phase, with no dead controls. There is also a 404 page and a route error page.
+- **Dashboard widgets:**
+  - Greeting with a live summary of the day.
+  - Level card: level badge, rank, XP bar, XP earned today, next rank.
+  - Stat tiles: tasks done, habits today, focus time left.
+  - Today's tasks: checkbox completion, priority, overdue flag, XP per task, "Coming up" list.
+  - Today's schedule: fixed and planned blocks, a "Now" highlight and a current-time line.
+  - Habits: one-tap check-in, streaks, last 7 days, streak-bonus preview.
+  - XP this week: bar chart with the change against last week.
+  - Goals: milestone progress and the next milestone.
+  - Achievements: unlocked and locked badges.
+- **Gamification:** an append-only XP ledger. Completing a task or habit awards XP, and undoing it reverses the exact amount. Reaching a 7- or 30-day streak adds a bonus. Toasts show XP gained, and a level-up toast announces a rank change.
+- **Settings:** a Light/Dark/System theme switch (saved, with no flash on load), a read-only profile, and "Reset sample data" with a confirmation step.
+- **Persistence:** everything is saved to `localStorage` (`satsops:v1`) through the async service layer.
+- **Sample data:** a second-year MBA student with a weekly timetable, 8 tasks for today, 13 days of history, 4 habits, 3 goals and 4 unlocked achievements. The user starts at Level 9 (Operator) with 385/500 XP, so completing today's tasks triggers a level-up.
+- **Quality checks:**
+  - 72 automated tests: unit tests for all domain logic, sample-data invariants, and integration tests for routing, XP and its reversal, streak bonus, level-up, persistence, theme and reset.
+  - Lint is clean. Production build: about 126 KB of gzipped JS.
+  - Verified in Chromium at 390, 820 and 1440px in light and dark themes, with no console errors and no horizontal overflow on mobile.
+
+### Phase 2: tasks, timetable and Add from photo (11 Dec 2026)
+- **Tasks page:** tasks grouped as Overdue, Today, Tomorrow, Next 7 days, Later, No due date and Completed. Search (title and notes), status (Open/Completed/All), priority and category filters, with an empty state that resets them.
+- **Task dialog** (shared by Dashboard and Tasks): title, P1–P4 picker, due date, time needed, category (suggestions from existing ones), notes, inline validation, and delete with a warning showing the XP that will be removed.
+- **Add from photo (Smart Capture v1):** pick, drop or paste an image; OCR runs in the browser with progress and Cancel; a review step with one editable card per item; optional revision tasks for exams; a toast summarising what was added. Items from photos are marked "Photo"/"From photo".
+- **Fixed Timetable page:** "Exams and events" with date tiles, Exam/Event badges, countdowns and past events behind a toggle; a weekly grid (7 columns on desktop, a day list on smaller screens) with today highlighted; dialogs to add, edit and remove classes (day toggles, times, location, type) and exams/events (optional times = all day).
+- **Dashboard:** "Add from photo" and "Add task" in the header; tasks editable from Today's tasks; exams and events on Today's schedule; the greeting counts today's exams; "Coming up" lists exams and events first, then tasks.
+- **Data:** schema v2 adds `events`, with a migration from v1. Data from a newer version is never overwritten; the app shows an error with Reload instead.
+- **Quality checks:** 155 tests (unit tests for tasks, timetable, capture, schedule and migrations; integration tests for every Phase 2 flow with OCR mocked). Lint is clean. Main bundle 148 KB gzipped; OCR code loads only on first use.
+
+## 9. Pending work and open questions
+
+- [ ] **Approval to start Phase 3**: My Schedule (free-slot detection, daily schedule generation, day and week views).
+- [ ] Create a GitHub repository so the code persists beyond this cloud session.
+- [ ] Phase 5: automatic achievement unlocking. Phase 1 displays seeded unlocks only.
+- [ ] Phase 3: replace the seeded schedule blocks with generated ones.
+- [ ] Phase 7: decide whether to keep in-browser OCR or move to a vision model via an Edge Function (better on photos of paper and handwriting).
+- [ ] Consider code-splitting routes once feature pages grow (OCR is already split out; the rest is one 148 KB chunk).
+- [ ] Linked revision tasks stay when their exam is deleted; the dialog says so. Revisit if users want them removed together.
+- [ ] Fixed events support `validFrom`/`validTo` in data but the dialog does not expose them yet (term start and end dates).
+
+## 10. Changelog
+
+| Date | Change |
+|---|---|
+| 2026-12-11 | Project named SatsOps. Requirements analysed. Architecture, design system, gamification model and roadmap proposed. |
+| 2026-12-11 | Smart Capture v1 (add a task from a photo, in-browser OCR) and one-off dated events added to Phase 2 scope at the user's request. Phase 7 becomes Smart Capture v2 (AI extraction) plus timetable import. |
+| 2026-12-11 | Architecture approved. Phase 1 built and verified: scaffold, design system, app shell, interactive dashboard, settings, sample data, 72 tests. P2 colour changed from amber to orange so gold stays exclusive to XP. |
+| 2026-12-11 | Phase 2 built and verified: Tasks page and dialog, Add from photo (tesseract.js OCR + in-house extractor, review step, revision tasks), one-off events, Fixed Timetable page, dashboard integration, schema v2 with migration, 155 tests. |
