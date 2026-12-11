@@ -8,11 +8,14 @@ A personalised lifestyle-planning app for students, working professionals and fr
 
 ## Status
 
-**Phases 1 and 2 are complete:** the app shell and interactive dashboard, light and dark themes, a responsive layout, and now:
+**Phases 1 and 2 are complete, and Phase 3 is under way:** the app shell and interactive dashboard, light and dark themes, a responsive layout, and now:
 
 - **Tasks:** create, edit, delete, prioritise (P1–P4), search and filter, grouped by due date. Completing a task earns XP; deleting it takes the XP back.
 - **Add from photo:** upload, drop or paste a screenshot of an email or notice (for example, an exam announcement). SatsOps reads it in your browser, nothing is uploaded, and proposes exams, events and tasks for you to review before anything is saved. It can also add revision tasks before each exam. Try it with **Try a sample email**.
 - **Fixed Timetable:** your weekly classes and commitments, plus one-off exams and events with countdowns. Both feed the dashboard's schedule.
+- **My Schedule (new):** a calendar with day, week and month views. Classes, exams, events and planned tasks are colour-coded, free time between them is shown ("1h 55m free"), and the next exam counts down. Swipe between days on a phone, or use T, ←, → and D, W, M on a keyboard. Tap anything to edit it.
+
+![My Schedule: week view](docs/screenshots/schedule-week-desktop.png)
 
 ![Add from photo: review step](docs/screenshots/add-from-photo-review.png)
 

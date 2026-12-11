@@ -28,7 +28,7 @@ export const NAV_ITEMS = Object.freeze([
     path: '/schedule',
     icon: CalendarDays,
     section: 'plan',
-    isAvailable: false,
+    isAvailable: true,
     phase: 3,
     description: 'Your day and week, planned around fixed commitments.',
     planned: [

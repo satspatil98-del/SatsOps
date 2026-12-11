@@ -1,5 +1,6 @@
 import { AppShell } from './components/layout/AppShell.jsx'
 import { DashboardPage } from './features/dashboard/DashboardPage.jsx'
+import { SchedulePage } from './features/schedule/SchedulePage.jsx'
 import { SettingsPage } from './features/settings/SettingsPage.jsx'
 import { NotFoundPage } from './features/shared/NotFoundPage.jsx'
 import { PlannedPage } from './features/shared/PlannedPage.jsx'
@@ -18,7 +19,7 @@ export const routes = [
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <DashboardPage /> },
-      { path: 'schedule', element: <PlannedPage navKey="schedule" /> },
+      { path: 'schedule', element: <SchedulePage /> },
       { path: 'tasks', element: <TasksPage /> },
       { path: 'timetable', element: <TimetablePage /> },
       { path: 'habits', element: <PlannedPage navKey="habits" /> },

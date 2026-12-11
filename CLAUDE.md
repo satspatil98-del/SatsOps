@@ -46,12 +46,13 @@ src/
     gamification/  XP, level and achievement visuals shared across features
     tasks/         Task UI shared by Dashboard and Tasks (TaskRow, TaskDialog, TaskCheckbox, PriorityFlag, PriorityPicker)
     capture/       Add from photo (CaptureDialog, ReviewItem, captureDrafts), used by three pages
+    timetable/     Class and event dialogs, NowMarker, category colours (Timetable, Schedule, Dashboard)
   features/<name>/ One folder per navigation area: <Name>Page.jsx + components/ + feature hooks
   features/shared/ PlannedPage, NotFoundPage, RouteErrorPage
   state/           AppDataProvider, appReducer, appDataContext, hooks.js
   services/        Async data access. The ONLY place that touches storage
   data/            Seed/sample data (generated relative to "today")
-  hooks/           Generic hooks (useNow, usePageTitle, useMediaQuery)
+  hooks/           Generic hooks (useNow, usePageTitle, useMediaQuery, useSwipe)
   lib/             Pure domain logic + tests next to it
   test/            setup.js, renderApp.jsx, fakeToday.js (pinToday), fixtures/
 ```
@@ -63,6 +64,8 @@ src/
 - New user-facing actions go in `AppDataProvider` (wrapped in `runExclusive`). Anything that changes XP must go through `applyXp` so the ledger, toasts and level-up checks stay consistent.
 - **Fast-refresh rule:** a `.jsx` file exports components only. Put contexts (`createContext`), hooks and constants in separate `.js` files (see `components/ui/toast/` and `state/`).
 - **Dialogs and forms:** use `Dialog` (native `<dialog>`, centred on desktop, bottom sheet on mobile) with `DialogBody` and `DialogFooter`, and `ConfirmDialog` for destructive confirmations. Build fields from `Field` + `TextInput`/`TextArea`/`SelectInput` (`components/ui/FormControls.jsx`), which wire labels, hints and errors for screen readers. Put the form in a child component keyed by the record id (`key={task?.id ?? 'new'}`) so it resets when reopened. Validate with a pure `validateXInput()` in `lib/` that returns `{ values, errors, isValid }`. An action returns a truthy result on success; close the dialog only then.
+- **View state in the URL:** state worth sharing or keeping on refresh (a calendar's view and date) goes in search params via `useSearchParams` with `replace: true`, validated with a pure `isX()` check that falls back to a default. See `features/schedule/useCalendarNavigation.js`.
+- **Keyboard shortcuts** are single keys on `window`, ignored while typing (inputs, textareas, selects, contenteditable), while a dialog is open and when a modifier key is held. Show them with `aria-keyshortcuts` and in a button's `title`.
 - Pages not built yet use `<PlannedPage navKey="…" />`. Their copy lives in `config/navigation.js`. When a page ships, set `isAvailable: true` and replace the route element.
 
 ## Naming conventions
@@ -110,7 +113,7 @@ Spelling: UI copy uses **British English** ("organise", "colour"). Code identifi
 - Unit-test every `lib/` function (edge cases: level boundaries, negative XP, streak breaks across months).
 - Integration tests render the whole app with `renderApp(path)` from `src/test/renderApp.jsx` (in-memory router + real providers). Query by role and accessible name, not by class or test ID.
 - Each page needs a smoke test (it renders its `<h1>`). Each interactive widget needs an interaction test that checks the visible result, such as the XP total changing.
-- Tests run in jsdom. `localStorage` is cleared and the theme is reset after each test (`src/test/setup.js`, which also stubs `matchMedia`, `scrollTo` and `<dialog>`'s `showModal`/`close`).
+- Tests run in jsdom. `localStorage` is cleared and the theme is reset after each test (`src/test/setup.js`, which also stubs `scrollTo` and `<dialog>`'s `showModal`/`close`). `matchMedia` is always stubbed to match nothing, so tests get the **phone layout** and the light scheme; to test a wider layout, replace `window.matchMedia` in a `beforeEach` and restore it after (see `SchedulePage.test.jsx`).
 - Tests that depend on the date call `pinToday()` from `src/test/fakeToday.js` at the top of the file (Friday 11 Dec 2026, 09:00; only `Date` is faked).
 - Never run real OCR in unit tests: `vi.mock('…/services/ocrService.js')` and return text, e.g. `SAMPLE_EMAIL_TEXT` from `src/test/fixtures/sampleEmail.js`, which matches `public/samples/exam-email.png`. Check real OCR in the browser on that image.
 - Visual check: run `npm run build && npx vite preview`, then use Playwright (pre-installed in the cloud environment, **not** a project dependency) to screenshot 390, 820 and 1440px widths in light and dark themes. Check for console errors and horizontal overflow on mobile.

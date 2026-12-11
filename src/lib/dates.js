@@ -3,7 +3,7 @@
  * times of day are `HH:mm` strings, instants are ISO timestamps.
  */
 
-const LOCALE = 'en-IN'
+export const LOCALE = 'en-IN'
 
 const pad = (value) => String(value).padStart(2, '0')
 

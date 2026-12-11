@@ -1,6 +1,6 @@
 # SatsOps: Project Context
 
-> **Status:** Phase 2 is **complete**: Tasks, Add from photo (Smart Capture v1), exams and one-off events, and the Fixed Timetable, on top of Phase 1 (scaffold, design system, app shell, dashboard). Phase 3 (My Schedule) has not started and needs approval.
+> **Status:** Phase 3 is **in progress**. Step **3a (My Schedule calendar) is complete**: day, week and month views, free time, swipe and keyboard navigation. Next is 3b (Add from file), then 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
 > **Last updated:** 11 December 2026
 
 This document is the single source of truth for *what* SatsOps is, *why* it is built the way it is, and *where* it stands. Update it at the end of every feature (see `CLAUDE.md`).
@@ -168,21 +168,25 @@ satsops/
     │   │                         # SelectInput), formStyles.js, buttonStyles.js, toast/
     │   ├── gamification/         # LevelBadge, XpBar, AchievementTile, achievementIcons
     │   ├── tasks/                # TaskRow, TaskDialog, TaskCheckbox, PriorityFlag, PriorityPicker
+    │   ├── timetable/            # EventDialog, FixedEventDialog, NowMarker, timetableStyles
+    │   │                         # (shared by Fixed Timetable, My Schedule and the dashboard)
     │   └── capture/              # CaptureDialog, ReviewItem, captureDrafts (Add from photo)
     ├── features/
     │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (9 widgets)
     │   ├── tasks/                # TasksPage, components/TaskFilters
-    │   ├── timetable/            # TimetablePage, components/ (EventsList, WeeklyTimetable,
-    │   │                         # EventDialog, FixedEventDialog, timetableStyles)
+    │   ├── schedule/             # SchedulePage, useCalendarNavigation (URL state),
+    │   │                         # useCalendarShortcuts, useCalendarData, components/ (toolbar,
+    │   │                         # week strip, day agenda, summary, week grid, week list, month grid)
+    │   ├── timetable/            # TimetablePage, components/ (EventsList, WeeklyTimetable)
     │   ├── settings/             # SettingsPage
     │   └── shared/               # PlannedPage, NotFoundPage, RouteErrorPage
     ├── state/                    # AppDataProvider, appReducer, appDataContext, hooks, useThemeClass
     ├── services/                 # storage (localStorage), entity, appData (+ migrations), tasks,
     │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy)
     ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
-    ├── hooks/                    # useNow, usePageTitle, useMediaQuery
+    ├── hooks/                    # useNow, usePageTitle, useMediaQuery, useSwipe
     ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
-    │                             # schedule, timetable, capture, goals, achievements, cn
+    │                             # schedule, calendar, timetable, capture, goals, achievements, cn
     └── test/                     # setup.js, renderApp.jsx, fakeToday.js, fixtures/
 ```
 
@@ -253,7 +257,7 @@ satsops/
 | **0** | Requirements analysis, architecture, conventions | ✅ Approved |
 | **1** | Scaffold, design tokens, app shell and navigation, dashboard with sample data (interactive task and habit completion with XP), responsive layout, light and dark themes, tests | ✅ Done |
 | **2** | Tasks (create, edit, delete, prioritise, filter), **Add from photo (Smart Capture v1)**, one-off dated events such as exams, and Fixed Timetable (manual weekly entry) | ✅ Done |
-| **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | ⏳ Next. Scope agreed 11 Dec 2026, plan awaiting approval |
+| **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add from file) next |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
 | 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | Planned |
@@ -277,11 +281,11 @@ Requested on 11 Dec 2026. From **Add from photo** (on the Dashboard, Tasks and T
 
 **Dependency (approved with Phase 2):** `tesseract.js` 7, loaded lazily so it costs nothing until the first scan, plus `@tesseract.js-data/eng` (dev only, source of the language file). The date and detail parser is written in-house (`src/lib/capture.js`, 32 unit tests) instead of adding `chrono-node`, which defaults to US month/day dates.
 
-### Phase 3 plan (proposed 11 Dec 2026, awaiting approval)
+### Phase 3 plan (approved 11 Dec 2026)
 
 Requested by the user: file uploads that create **and update** the schedule, a calendar view, and a more attractive, easier-to-use schedule aimed at Gen Z users. The original Phase 3 (free time and daily schedule generation) stays. Built in three steps; each is tested, pushed and live before the next starts.
 
-**3a. My Schedule calendar**
+**3a. My Schedule calendar** ✅ built 11 Dec 2026 (see §8)
 - **Views:** Day (timeline), Week (7-day time grid on desktop and tablet), Month (grid with coloured markers for exams, events, deadlines and classes) and, on phones, a **swipeable week strip with the day's agenda** below it.
 - **Content:** classes, exams and events, task due dates and planned task blocks, colour-coded by category, with "Now" and countdowns ("Exam in 3 days").
 - **Free time:** gaps between commitments shown inline ("1h 30m free"), with 10-minute buffers.
@@ -306,6 +310,14 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Share card:** a clean "My week" image to save or share on WhatsApp or Instagram stories, drawn in-house.
 
 **New dependency to approve:** `pdfjs-dist` only. Everything else is in-house, following the dependency policy.
+
+### Phase 3a definition of done (all met ✅)
+- Lint, 198 tests and the build pass.
+- My Schedule shows day, week and month views. Phones get a week strip and agenda; tablets and desktops get a 7-day time grid.
+- Free time appears between commitments with 10-minute buffers, from now on for today and never for past days.
+- Today, previous, next, swipe and the T, ←, →, D, W and M shortcuts all work. The view and date are kept in the URL.
+- Tapping a class, exam, event or task opens its editor; ticking a task block awards XP.
+- Verified in Chromium at 390, 820 and 1440px in light and dark themes, with no console errors and no horizontal overflow.
 
 ### Phase 2 definition of done (all met ✅)
 - Lint, 155 tests and the build pass.
@@ -358,14 +370,25 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Data:** schema v2 adds `events`, with a migration from v1. Data from a newer version is never overwritten; the app shows an error with Reload instead.
 - **Quality checks:** 155 tests (unit tests for tasks, timetable, capture, schedule and migrations; integration tests for every Phase 2 flow with OCR mocked). Lint is clean. Main bundle 148 KB gzipped; OCR code loads only on first use.
 
+### Phase 3a: My Schedule calendar (11 Dec 2026)
+- **Views:** Day, Week and Month, switched with a segmented control (arrow keys move it) or D, W and M. Phones open on the day, tablets and desktops on the week. The view and date live in the URL (`/schedule?view=week&date=2026-12-14`), so refresh and shared links keep your place.
+- **Day:** a swipeable week strip with coloured dots (classes, exams, events, tasks due); the day's agenda with all-day events, tasks due without a planned time, and a timeline of classes, exams, events and planned task blocks. Free time shows inline ("1h 55m free") with 10-minute buffers, a "Now" line and badge mark the present, and task blocks can be ticked off for XP.
+- **At a glance panel:** classes, exams, events, open tasks, focus time and free time for the day, the next exam with a countdown, and the keyboard shortcuts on devices with a mouse.
+- **Week:** a 7-day time grid from 768px with side-by-side lanes for overlaps, an all-day row (events and "N due" chips), a current-time line, and day headers that open the day. Phones get a stacked list of days instead.
+- **Month:** whole weeks with event chips and class and due counts (dots on phones) plus a legend; selecting a date shows its agenda alongside, with "Open day".
+- **Navigation:** Today, previous and next; swipe left and right on phones; T, ← and → on keyboards (ignored while typing, in dialogs or with modifier keys). Quick repeated moves build on each other even before the URL catches up.
+- **Editing:** tapping any item opens the existing dialog for it (class, exam or event, task). "Add task" and "Add exam or event" default to the selected date.
+- **Shared code:** the event and class dialogs, the now-line and the category colours moved to `components/timetable/`; pure calendar logic (ranges, agenda, free slots, lanes, labels) lives in `lib/calendar.js`.
+- **Quality checks:** 198 tests (unit tests for the calendar logic; integration tests for every view, URL state, shortcuts, swipe, editing and XP, plus the desktop week grid). Tests now always get the phone layout: newer jsdom has its own `matchMedia`, which measured a 1024px window. Lint is clean. Main bundle 156 KB gzipped.
+
 ## 9. Pending work and open questions
 
-- [ ] **Approval of the Phase 3 plan** (above), including the `pdfjs-dist` dependency and the 3a → 3b → 3c order.
+- [ ] **Phase 3b: Add from file** (approved, with `pdfjs-dist`), then **3c: Plan my day, export and share card**.
 - [ ] Confirm what "easier to fetch it down" means: read as export/download (`.ics` and share card). Adjust if it meant something else.
 - [ ] Phase 5: automatic achievement unlocking. Phase 1 displays seeded unlocks only.
-- [ ] Phase 3: replace the seeded schedule blocks with generated ones.
+- [ ] Phase 3c: replace the seeded schedule blocks (today only) with ones from Plan my day.
 - [ ] Phase 7: decide whether to keep in-browser OCR or move to a vision model via an Edge Function (better on photos of paper and handwriting).
-- [ ] Consider code-splitting routes once feature pages grow (OCR is already split out; the rest is one 148 KB chunk).
+- [ ] Code-split routes: the main chunk is now 508 KB raw (156 KB gzipped), just over Vite's 500 KB warning. React Router's route `lazy` would load each page on demand. OCR is already split out.
 - [ ] Linked revision tasks stay when their exam is deleted; the dialog says so. Revisit if users want them removed together.
 - [ ] Fixed events support `validFrom`/`validTo` in data but the dialog does not expose them yet (term start and end dates).
 
@@ -379,3 +402,4 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 | 2026-12-11 | Phase 2 built and verified: Tasks page and dialog, Add from photo (tesseract.js OCR + in-house extractor, review step, revision tasks), one-off events, Fixed Timetable page, dashboard integration, schema v2 with migration, 155 tests. |
 | 2026-12-11 | Code pushed to GitHub (`satspatil98-del/SatsOps`, public). GitHub Pages deployment added: the workflow runs lint and tests, builds for `/SatsOps/` and publishes to https://satspatil98-del.github.io/SatsOps/. Router basename and asset paths now follow the base path. |
 | 2026-12-11 | Phase 3 scope expanded at the user's request: calendar views, Gen Z-friendly design, Add from file (PDF, Excel/CSV, Word, images) with update-by-reimport (moved from Phase 7), export and share card. Installable and store apps deferred to a new Phase 9. |
+| 2026-12-11 | Phase 3 plan approved. 3a built and verified: My Schedule calendar (day, week and month views, free time, URL state, swipe and keyboard shortcuts, editing from the calendar), `lib/calendar.js`, timetable dialogs moved to `components/timetable/`, arrow keys in `SegmentedControl`, 198 tests. |

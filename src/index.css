@@ -88,6 +88,8 @@
   --animate-pop: pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   --animate-dialog-in: dialog-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-sheet-in: sheet-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-next: slide-next 200ms ease-out both;
+  --animate-slide-prev: slide-prev 200ms ease-out both;
 
   @keyframes fade-in-up {
     from {
@@ -141,6 +143,26 @@
     }
     to {
       transform: translateY(0);
+    }
+  }
+  @keyframes slide-next {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @keyframes slide-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
     }
   }
   @keyframes pop {

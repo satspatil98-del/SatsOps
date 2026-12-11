@@ -15,12 +15,13 @@ export function getFixedEventsForDate(fixedEvents, dateKey) {
 /**
  * Merge fixed events, one-off timed events (e.g. exams) and planned task blocks
  * into one ordered timeline. All-day events (no start time) are left out.
- * @returns {Array<{ id, kind: 'fixed' | 'event' | 'task', title, startTime, endTime, location?, category?, eventType?, priority?, isCompleted? }>}
+ * @returns {Array<{ id, kind: 'fixed' | 'event' | 'task', refId?, taskId?, title, startTime, endTime, location?, category?, eventType?, priority?, isCompleted? }>}
  */
 export function buildDayTimeline({ fixedEvents, scheduleBlocks, tasks, events = [], dateKey }) {
   const fixedItems = getFixedEventsForDate(fixedEvents, dateKey).map((event) => ({
     id: `fixed-${event.id}`,
     kind: 'fixed',
+    refId: event.id,
     title: event.title,
     startTime: event.startTime,
     endTime: event.endTime,
@@ -51,6 +52,7 @@ export function buildDayTimeline({ fixedEvents, scheduleBlocks, tasks, events = 
     .map((event) => ({
       id: `event-${event.id}`,
       kind: 'event',
+      refId: event.id,
       eventType: event.type,
       title: event.title,
       startTime: event.startTime,
