@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { isOutdatedAppError } from '../../lib/appUpdate.js'
 import { diffClasses, diffItems, findCompareSource, getSourceKey, MANUAL_SOURCE } from '../../lib/importDiff.js'
 import { analyseBlocks } from '../../lib/timetableImport.js'
 import { cancelReading, FILE_ACCEPT, getFileKind, PHOTO_ACCEPT, readDocument } from '../../services/documentService.js'
@@ -78,6 +79,8 @@ function CaptureFlow({ mode, onClose }) {
   const [itemErrors, setItemErrors] = useState({})
   const [classErrors, setClassErrors] = useState({})
   const [pickError, setPickError] = useState('')
+  const [hasFailedRead, setHasFailedRead] = useState(false) // keep the photo in the box, with Try again
+  const [needsReload, setNeedsReload] = useState(false) // this page is older than the live app
   const [isSaving, setIsSaving] = useState(false)
   const runId = useRef(0)
   const controller = useRef(null)
@@ -105,18 +108,25 @@ function CaptureFlow({ mode, onClose }) {
     async (picked) => {
       if (!picked) return
       const type = getFileKind(picked)
+      const refuse = (message) => {
+        setHasFailedRead(false)
+        setNeedsReload(false)
+        setPickError(message)
+      }
       if (type.error) {
-        setPickError(type.error)
+        refuse(type.error)
         return
       }
       if (mode === 'photo' && type.kind !== 'image') {
-        setPickError('Choose a photo or screenshot (PNG, JPG or WebP). For PDFs and documents, use Add from a file.')
+        refuse('Choose a photo or screenshot (PNG, JPG or WebP). For PDFs and documents, use Add from a file.')
         return
       }
       const currentRun = ++runId.current
       const abort = new AbortController()
       controller.current = abort
       setPickError('')
+      setHasFailedRead(false)
+      setNeedsReload(false)
       setFile(picked)
       setPreviewUrl(type.kind === 'image' ? URL.createObjectURL(picked) : null)
       setProgress({ stage: type.kind === 'image' || type.kind === 'pdf' ? 'loading' : 'reading', progress: 0 })
@@ -139,7 +149,15 @@ function CaptureFlow({ mode, onClose }) {
         setStep('review')
       } catch (error) {
         if (currentRun !== runId.current || error.name === 'AbortError') return
-        setPickError(`We couldn’t read that ${type.kind === 'image' ? 'photo' : 'file'}. ${error.message}`)
+        const noun = type.kind === 'image' ? 'photo' : 'file'
+        const isOutdated = isOutdatedAppError(error)
+        setPickError(
+          isOutdated
+            ? `SatsOps was updated after you opened this page, so the ${noun} reader couldn’t load. Reload to get the new version, then add the ${noun} again.`
+            : `We couldn’t read that ${noun}. ${error.message}`,
+        )
+        setNeedsReload(isOutdated)
+        setHasFailedRead(true)
         setStep('pick')
       } finally {
         if (currentRun === runId.current) controller.current = null
@@ -234,6 +252,9 @@ function CaptureFlow({ mode, onClose }) {
         mode={mode}
         accept={mode === 'photo' ? PHOTO_ACCEPT : FILE_ACCEPT}
         error={pickError}
+        failedFile={hasFailedRead && file ? { file, previewUrl } : null}
+        needsReload={needsReload}
+        onRetry={() => processFile(file)}
         onFile={processFile}
         onTrySample={handleTrySample}
         onClose={onClose}

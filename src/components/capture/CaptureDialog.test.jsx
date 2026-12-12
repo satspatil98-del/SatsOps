@@ -133,14 +133,42 @@ describe('Add from a photo', () => {
     fireEvent.change(within(photoDialog()).getByLabelText('Choose a photo'), { target: { files: [image('notes.pdf', 'application/pdf')] } })
     expect(await within(photoDialog()).findByText(/use Add from a file/)).toBeTruthy()
     expect(recognizeImage).not.toHaveBeenCalled()
+    expect(within(photoDialog()).queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
-  it('reports OCR failures and lets you try again', async () => {
-    vi.mocked(recognizeImage).mockRejectedValue(new Error('The worker crashed.'))
+  it('reports OCR failures, keeps the photo in the box and tries it again', async () => {
+    vi.mocked(recognizeImage).mockRejectedValueOnce(new Error('The worker crashed.'))
     await open('From a photo')
     fireEvent.change(within(photoDialog()).getByLabelText('Choose a photo'), { target: { files: [image()] } })
-    expect(await within(photoDialog()).findByText('We couldn’t read that photo. The worker crashed.')).toBeTruthy()
-    expect(within(photoDialog()).getByLabelText('Choose a photo')).toBeTruthy()
+    const dialog = within(photoDialog())
+    expect(await dialog.findByText('We couldn’t read that photo. The worker crashed.')).toBeTruthy()
+
+    // The photo stays in the box; another one can still be chosen.
+    expect(dialog.getByRole('img', { name: 'Your photo: email.png' }).getAttribute('src')).toBe('blob:preview')
+    expect(dialog.getByText('Choose another photo or drop it here')).toBeTruthy()
+    expect(dialog.getByLabelText('Choose a photo')).toBeTruthy()
+    expect(dialog.queryByRole('button', { name: 'Reload page' })).toBeNull()
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Try again' }))
+    expect(await dialog.findByRole('button', { name: 'Add 4 items' })).toBeTruthy()
+    expect(recognizeImage).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(recognizeImage).mock.calls[1][0].name).toBe('email.png')
+  })
+
+  it('asks for a reload when the app was updated after the page was opened', async () => {
+    vi.mocked(recognizeImage).mockRejectedValueOnce(
+      new TypeError('Failed to fetch dynamically imported module: https://example.github.io/SatsOps/assets/src-CGePjifg.js'),
+    )
+    await open('From a photo')
+    fireEvent.change(within(photoDialog()).getByLabelText('Choose a photo'), { target: { files: [image()] } })
+    const dialog = within(photoDialog())
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(
+      'SatsOps was updated after you opened this page, so the photo reader couldn’t load. Reload to get the new version, then add the photo again.',
+    )
+    expect(dialog.getByRole('button', { name: 'Reload page' })).toBeTruthy()
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(dialog.getByRole('img', { name: 'Your photo: email.png' })).toBeTruthy()
   })
 
   it('loads the bundled sample email', async () => {
