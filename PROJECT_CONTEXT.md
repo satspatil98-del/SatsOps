@@ -1,6 +1,6 @@
 # SatsOps: Project Context
 
-> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. Before 3c, at the user's request, **Phase 6a (Google sign-in, a setup screen and feedback)** was pulled forward so friends can try a shareable link: it is built, tested and live (Supabase project in Mumbai, Google client published), and the user confirmed real Google sign-in on a phone. **3c step 1 (a simpler four-block dashboard and a time-of-day sky background)** is built and live. Next is 3c step 2 (Plan my day), then step 3 (calendar export and share card). Phases 1 and 2 are complete.
+> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. Before 3c, at the user's request, **Phase 6a (Google sign-in, a setup screen and feedback)** was pulled forward so friends can try a shareable link: it is built, tested and live (Supabase project in Mumbai, Google client published), and the user confirmed real Google sign-in on a phone. **3c step 1 (a simpler four-block dashboard and a time-of-day sky background)** is built and live, followed by a more eye-catching background the user asked for (a living sky in the Today card and a drifting aurora behind every page). Next is 3c step 2 (Plan my day), then step 3 (calendar export and share card). Phases 1 and 2 are complete.
 > **Last updated:** 12 December 2026
 
 This document is the single source of truth for *what* SatsOps is, *why* it is built the way it is, and *where* it stands. Update it at the end of every feature (see `CLAUDE.md`).
@@ -195,8 +195,8 @@ satsops/
     │                             # CapturePicker, CaptureReading, CaptureReview, ReviewItem,
     │                             # ClassReviewItem, ImportStatusBadge, captureDrafts
     ├── features/
-    │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (TodayHero, ActivityRings,
-    │   │                         # LevelStrip, YourDayCard, HabitsCard, ComingUpCard, ThisWeekCard)
+    │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (TodayHero, SkyScene,
+    │   │                         # ActivityRings, LevelStrip, YourDayCard, HabitsCard, ComingUpCard, ThisWeekCard)
     │   ├── tasks/                # TasksPage, components/TaskFilters
     │   ├── schedule/             # SchedulePage, useCalendarNavigation (URL state),
     │   │                         # useCalendarShortcuts, useCalendarData, components/ (toolbar,
@@ -478,6 +478,10 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 - **Logic:** `lib/dashboard.js` (`buildDayPlan`, `getTodayProgress`, `getWeekSummary`, `minutesUntil`), with unit tests.
 - **Clean-up:** the Goals and Achievements cards, the old header, stat tiles, task, schedule and XP cards are gone, and so are the unused `ui/StatTile` and `ui/ProgressRing`. `calendarStyles.js` moved to `components/timetable/` now that the dashboard uses it too.
 - **Quality checks:** 331 tests. Checked in Chromium at 390, 820 and 1440px, light and dark, at every time of day. Main bundle 183 KB gzipped.
+- **More eye-catching background (12 Dec 2026, at the user's request, chosen from two previews; both went live):**
+  - **Living sky in the Today card** (`SkyScene.jsx`, styles under `.scene` in `index.css`): sky colours for the hour; the sun (6 am–6:30 pm) or a crescent moon placed by the real time along an arc (`getCelestialPosition` in `lib/sky.js`); clouds drifting by day; a star field with a few twinkling stars at night; three layers of hills, the nearest in the card's own surface colour so the scene melts into the level strip. After sunset the card switches to the dark text colours (it gets the `dark` class), with a soft text shadow where text crosses the moon; its dialogs render outside the card so they keep the app's theme. The rings and legend sit on a frosted panel so they stay readable over any sky, and shrink slightly on phones.
+  - **Drifting aurora** behind every page (`SkyBackdrop`): three soft lights in the period's colours that drift slowly, over the existing gradients and grain.
+  - All motion (clouds, stars, aurora) runs only when the device allows motion. Pure CSS and SVG, no images and no new packages. 333 tests; main bundle 184 KB gzipped.
 
 ### Phase 6a: Google sign-in, setup and feedback (12 Dec 2026)
 - **Account gate:** `AccountProvider` (state/) restores the Supabase session, listens for sign-in changes and exposes `signIn`, `signOut`, `openWorkspace`, `createPlanner` and `sendFeedback` through `useAccount()`. `AccountGate` shows a splash, the sign-in screen, the setup screen or the app. `AppRouter` creates the router only once the gate opens.
@@ -523,3 +527,4 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | 2026-12-12 | Privacy policy page added (`public/privacy.html`, linked from the sign-in screen): Google requires a home page and privacy policy link before an external app can be published. Setup guide updated with the Branding step. |
 | 2026-12-12 | Sign-in switched on for the live link: Supabase project (Mumbai) and Google client set up by the user; Project URL and publishable key added to `deploy.yml` (repository variables of the same name override them). The user confirmed real Google sign-in on a phone; Phase 6a is done. |
 | 2026-12-12 | 3c widened at the user's request: a decluttered dashboard that shows progress at a glance, and a more eye-catching background. Plan approved in three steps. Step 1 built, signed off by the user from screenshots and pushed: four dashboard blocks (Today with activity rings and level, Your day, Habits and Coming up, This week), a time-of-day sky behind every page, `lib/dashboard.js` and `lib/sky.js`, `calendarStyles` moved to `components/timetable/`, `StatTile` and `ProgressRing` removed, 331 tests. |
+| 2026-12-12 | A more eye-catching background, at the user's request: two previews (a living sky in the Today card, and a drifting aurora behind every page) shown as screenshots; the user chose both. `SkyScene`, `getCelestialPosition`, frosted rings panel, 333 tests. |
