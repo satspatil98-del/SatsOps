@@ -1,6 +1,6 @@
 # SatsOps: Project Context
 
-> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. Before 3c, at the user's request, **Phase 6a (Google sign-in, a setup screen and feedback)** was pulled forward so friends can try a shareable link: it is built, tested and switched on for the live link (Supabase project in Mumbai, Google client published), and the user is checking it on a phone. Next is 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
+> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. Before 3c, at the user's request, **Phase 6a (Google sign-in, a setup screen and feedback)** was pulled forward so friends can try a shareable link: it is built, tested and live (Supabase project in Mumbai, Google client published), and the user confirmed real Google sign-in on a phone. Next is 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
 > **Last updated:** 12 December 2026
 
 This document is the single source of truth for *what* SatsOps is, *why* it is built the way it is, and *where* it stands. Update it at the end of every feature (see `CLAUDE.md`).
@@ -290,7 +290,7 @@ satsops/
 | **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add menu and Add from a file) done 12 Dec 2026; 3c next |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
-| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (built; live once the Supabase keys are added). Cloud sync of planner data still planned |
+| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (live and confirmed on a phone). Cloud sync of planner data still planned |
 | 7 | Smart Capture v2: AI extraction via a server function for messy photos, scans and handwriting, behind the same review step (file import itself moved to Phase 3) | Planned |
 | 8 | Notifications (in-app, then browser push) and weekly productivity reports | Planned |
 | 9 | Apps: installable web app (PWA, works offline), later App Store and Play Store builds from the same code (Capacitor) | Future. Deferred by the user on 11 Dec 2026 to focus on features |
@@ -359,13 +359,13 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 
 **Dependency approved:** `@supabase/supabase-js` (MIT), loaded lazily in its own chunk.
 
-### Phase 6a definition of done
+### Phase 6a definition of done (all met ✅)
 - ✅ Lint, 299 tests and the build pass.
 - ✅ Sign-in, the setup screen (all three ways to start), returning visits, sign-out, Clear everything and feedback have integration tests, with the Supabase services mocked.
 - ✅ The whole flow works end to end in Chromium against a stubbed Supabase, from the `/SatsOps/` sub-path, at 390, 820 and 1440px in light and dark themes, with no console errors and no horizontal overflow. The requests sent (PKCE token exchange, profile upsert, feedback insert, sign-out) were checked.
 - ✅ A build without Supabase settings behaves exactly as before and loads no Supabase code.
 - ✅ The Supabase project and Google client exist (`docs/accounts-setup.md`) and the Project URL and publishable key are in the deploy settings (12 Dec 2026).
-- ⏳ Real Google sign-in checked by the user on a phone from the live link.
+- ✅ Real Google sign-in checked by the user on a phone from the live link (12 Dec 2026).
 
 ### Phase 3b definition of done (all met ✅)
 - Lint, 258 tests and the build pass.
@@ -472,7 +472,6 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 
 ## 9. Pending work and open questions
 
-- [ ] **Phase 6a go-live:** Supabase and Google are set up and the keys are in `deploy.yml`. The user checks real Google sign-in on a phone before sharing the link. (The sandbox can't reach Supabase or Google, so the real sign-in has only been tested against a stub.)
 - [ ] Phase 6: sync each account's planner to Postgres so it follows the person between devices; today it stays on the device where it was made. Then profile editing in Settings (the setup answers are fixed until then).
 - [ ] Free Supabase projects pause after 7 days without use; restore from the dashboard, or move to a paid plan before a wider launch.
 
@@ -500,4 +499,4 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | 2026-12-12 | 3b scope widened at the user's request: one Add menu (type it in, photo, file) on every planning page. 3b built and verified: `pdfjs-dist` added (lazy), in-house Excel, Word and CSV readers, timetable recognition, re-upload comparison, table-border removal before OCR, schema v3 (`source`, `sourceFile`), 258 tests. |
 | 2026-12-12 | Phase 6a pulled forward before 3c at the user's request, so friends can try a shareable link. Built and verified: Google sign-in through Supabase (`@supabase/supabase-js` approved, lazy), setup screen, per-account storage on the device, feedback, Sign out and Clear everything, `profiles` and `feedback` tables with Row-Level Security, link preview, setup guide, 299 tests. Waiting for the Supabase keys to go live. |
 | 2026-12-12 | Privacy policy page added (`public/privacy.html`, linked from the sign-in screen): Google requires a home page and privacy policy link before an external app can be published. Setup guide updated with the Branding step. |
-| 2026-12-12 | Sign-in switched on for the live link: Supabase project (Mumbai) and Google client set up by the user; Project URL and publishable key added to `deploy.yml` (repository variables of the same name override them). |
+| 2026-12-12 | Sign-in switched on for the live link: Supabase project (Mumbai) and Google client set up by the user; Project URL and publishable key added to `deploy.yml` (repository variables of the same name override them). The user confirmed real Google sign-in on a phone; Phase 6a is done. |
