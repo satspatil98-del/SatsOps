@@ -11,11 +11,19 @@ A personalised lifestyle-planning app for students, working professionals and fr
 **Phases 1 and 2 are complete, and Phase 3 is under way:** the app shell and interactive dashboard, light and dark themes, a responsive layout, and now:
 
 - **Tasks:** create, edit, delete, prioritise (P1–P4), search and filter, grouped by due date. Completing a task earns XP; deleting it takes the XP back.
-- **Add from photo:** upload, drop or paste a screenshot of an email or notice (for example, an exam announcement). SatsOps reads it in your browser, nothing is uploaded, and proposes exams, events and tasks for you to review before anything is saved. It can also add revision tasks before each exam. Try it with **Try a sample email**.
+- **One Add menu, three ways in:** on the Dashboard, My Schedule, Tasks and Fixed Timetable, choose **Add** and type an item in, take it **from a photo**, or take it **from a file**.
+  - **From a photo:** a screenshot of an email or notice, or a photo of a printed timetable. Try **Try a sample email**.
+  - **From a file (new):** a PDF (typed or scanned), Excel, Word or CSV file. Weekly timetables become recurring classes; exam dates become exams, with optional revision tasks. Try **Try a sample timetable**.
+  - **Update by re-uploading:** upload the newer version of a timetable and SatsOps shows what is new, what changed ("Was: Fri 2:00 pm"), what is already saved and what was dropped. Nothing is saved until you confirm.
+  - Everything is read in your browser; your files are never uploaded.
 - **Fixed Timetable:** your weekly classes and commitments, plus one-off exams and events with countdowns. Both feed the dashboard's schedule.
-- **My Schedule (new):** a calendar with day, week and month views. Classes, exams, events and planned tasks are colour-coded, free time between them is shown ("1h 55m free"), and the next exam counts down. Swipe between days on a phone, or use T, ←, → and D, W, M on a keyboard. Tap anything to edit it.
+- **My Schedule:** a calendar with day, week and month views. Classes, exams, events and planned tasks are colour-coded, free time between them is shown ("1h 55m free"), and the next exam counts down. Swipe between days on a phone, or use T, ←, → and D, W, M on a keyboard. Tap anything to edit it.
 
 ![My Schedule: week view](docs/screenshots/schedule-week-desktop.png)
+
+![The Add menu](docs/screenshots/add-menu.png)
+
+![Add from a file: reviewing a timetable upload](docs/screenshots/add-from-file-review.png)
 
 ![Add from photo: review step](docs/screenshots/add-from-photo-review.png)
 

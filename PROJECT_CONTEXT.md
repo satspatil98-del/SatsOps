@@ -1,7 +1,7 @@
 # SatsOps: Project Context
 
-> **Status:** Phase 3 is **in progress**. Step **3a (My Schedule calendar) is complete**: day, week and month views, free time, swipe and keyboard navigation. Next is 3b (Add from file), then 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
-> **Last updated:** 11 December 2026
+> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. One Add menu on every planning page lets you type an item in, read it from a photo, or read it from a PDF, Excel, Word or CSV file, and re-uploading a newer file shows what changed. Next is 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
+> **Last updated:** 12 December 2026
 
 This document is the single source of truth for *what* SatsOps is, *why* it is built the way it is, and *where* it stands. Update it at the end of every feature (see `CLAUDE.md`).
 
@@ -149,7 +149,8 @@ satsops/
 ├── docs/screenshots/             # Reference screenshots of the current UI
 ├── public/
 │   ├── favicon.svg
-│   ├── samples/exam-email.png    # "Try a sample email" image for Add from photo
+│   ├── samples/                  # exam-email.png ("Try a sample email") and
+│   │                             # mba-timetable.xlsx ("Try a sample timetable")
 │   └── ocr/                      # OCR worker, WASM core and English data (copied by
 │                                 # scripts/copy-ocr-assets.mjs before dev/build; git-ignored)
 ├── scripts/copy-ocr-assets.mjs
@@ -163,14 +164,16 @@ satsops/
     │   ├── layout/               # AppShell, Sidebar, NavItemLink, MobileTopBar, MobileDrawer,
     │   │                         # SidebarUserCard, ThemeToggle, PageHeader, BrandMark, AppStatusScreen
     │   ├── ui/                   # Button, IconButton, Card, CardLink, Badge, ProgressBar,
-    │   │                         # ProgressRing, StatTile, SegmentedControl, Avatar, EmptyState,
+    │   │                         # ProgressRing, StatTile, SegmentedControl, MenuButton, Avatar, EmptyState,
     │   │                         # Dialog, ConfirmDialog, FormControls (Field, TextInput, TextArea,
     │   │                         # SelectInput), formStyles.js, buttonStyles.js, toast/
     │   ├── gamification/         # LevelBadge, XpBar, AchievementTile, achievementIcons
     │   ├── tasks/                # TaskRow, TaskDialog, TaskCheckbox, PriorityFlag, PriorityPicker
-    │   ├── timetable/            # EventDialog, FixedEventDialog, NowMarker, timetableStyles
+    │   ├── timetable/            # EventDialog, FixedEventDialog, DayPicker, NowMarker, timetableStyles
     │   │                         # (shared by Fixed Timetable, My Schedule and the dashboard)
-    │   └── capture/              # CaptureDialog, ReviewItem, captureDrafts (Add from photo)
+    │   └── capture/              # AddMenu (type it in, from a photo, from a file), CaptureDialog,
+    │                             # CapturePicker, CaptureReading, CaptureReview, ReviewItem,
+    │                             # ClassReviewItem, ImportStatusBadge, captureDrafts
     ├── features/
     │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (9 widgets)
     │   ├── tasks/                # TasksPage, components/TaskFilters
@@ -182,12 +185,15 @@ satsops/
     │   └── shared/               # PlannedPage, NotFoundPage, RouteErrorPage
     ├── state/                    # AppDataProvider, appReducer, appDataContext, hooks, useThemeClass
     ├── services/                 # storage (localStorage), entity, appData (+ migrations), tasks,
-    │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy)
+    │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy),
+    │                             # documentService (picks a reader per file; pdfjs-dist, lazy)
     ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
     ├── hooks/                    # useNow, usePageTitle, useMediaQuery, useSwipe
     ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
-    │                             # schedule, calendar, timetable, capture, goals, achievements, cn
-    └── test/                     # setup.js, renderApp.jsx, fakeToday.js, fixtures/
+    │                             # schedule, calendar, timetable, capture, goals, achievements, cn;
+    │                             # file readers (csv, zip, officeXml, xlsx, docx, pdfLayout),
+    │                             # timetableImport, importDiff, ruledLines
+    └── test/                     # setup.js, renderApp.jsx, fakeToday.js, addMenu.js, fixtures/
 ```
 
 **Why feature folders?** Each navigation item grows into its own set of components, hooks and logic. Grouping by feature keeps that code together and makes it easy to remove or replace a feature. Anything used by two or more features moves up to `components/` or `lib/`.
@@ -257,7 +263,7 @@ satsops/
 | **0** | Requirements analysis, architecture, conventions | ✅ Approved |
 | **1** | Scaffold, design tokens, app shell and navigation, dashboard with sample data (interactive task and habit completion with XP), responsive layout, light and dark themes, tests | ✅ Done |
 | **2** | Tasks (create, edit, delete, prioritise, filter), **Add from photo (Smart Capture v1)**, one-off dated events such as exams, and Fixed Timetable (manual weekly entry) | ✅ Done |
-| **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add from file) next |
+| **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add menu and Add from a file) done 12 Dec 2026; 3c next |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
 | 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | Planned |
@@ -292,7 +298,7 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Easy to use:** Today button, previous and next, swipe on mobile, keyboard shortcuts on desktop (T, arrows, D/W/M). Tap any item to edit it with the existing dialogs.
 - **Look:** bold category colours on clean surfaces, smooth view transitions, strong dark mode. Premium, not childish: no emoji or confetti (see §5).
 
-**3b. Add from file (extends Add from photo)**
+**3b. Add menu and Add from a file** ✅ built 12 Dec 2026 (see §8). Widened at the user's request: every way of adding (type it in, photo, file) sits behind one **Add** menu on the Dashboard, My Schedule, Tasks and Fixed Timetable.
 | File | How it is read (in the browser, nothing uploaded) |
 |---|---|
 | Images | Existing OCR |
@@ -302,7 +308,7 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 
 - **Two kinds of content are recognised:** a **weekly timetable** (days across, times down, or the reverse; or a list with Day / Time / Subject / Room columns), which becomes recurring classes; and **dated items** (exam schedules, notices, deadlines), which become exams, events and tasks through the existing extractor.
 - **Updating by re-importing:** imported classes remember which file they came from. Uploading a newer version shows a **change review**: New, Changed (for example "moved from Tue 9:00 to Wed 11:00"), Unchanged and Removed, each with a tick box. Nothing changes until confirmed.
-- **Data:** schema v3 adds `source` (`manual`, `photo`, `file`) and the source file name to fixed events and events, with a migration.
+- **Data:** schema v3 adds `source` (`manual`, `photo`, `file`) and `sourceFile` to tasks, events and fixed events, with a migration.
 
 **3c. Plan my day, export and share**
 - **Plan my day:** fits open tasks into free time by urgency (overdue, due date, priority) and size, respecting your day start and end. You can accept, regenerate or adjust any block (drag on desktop, move buttons on mobile).
@@ -310,6 +316,14 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Share card:** a clean "My week" image to save or share on WhatsApp or Instagram stories, drawn in-house.
 
 **New dependency to approve:** `pdfjs-dist` only. Everything else is in-house, following the dependency policy.
+
+### Phase 3b definition of done (all met ✅)
+- Lint, 258 tests and the build pass.
+- The Dashboard, My Schedule, Tasks and Fixed Timetable each have one Add menu: Task, Exam or event, Class, From a photo and From a file, as that page needs. The menu works with a mouse, a touchscreen and a keyboard.
+- A timetable as a text PDF, scanned PDF, photo, Excel, Word or CSV file becomes weekly classes; exam dates in the same file become exams with revision tasks.
+- Re-uploading a newer version marks each item New, Changed (with what it was), Already saved or Not in this upload. Nothing is saved until you confirm, and you can untick or edit any item first.
+- Moving an exam moves its open revision tasks with it.
+- Verified in Chromium at 390, 820 and 1440px in light and dark themes with real PDF.js and OCR, also from the `/SatsOps/` sub-path, with no console errors and no horizontal overflow.
 
 ### Phase 3a definition of done (all met ✅)
 - Lint, 198 tests and the build pass.
@@ -381,14 +395,28 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Shared code:** the event and class dialogs, the now-line and the category colours moved to `components/timetable/`; pure calendar logic (ranges, agenda, free slots, lanes, labels) lives in `lib/calendar.js`.
 - **Quality checks:** 198 tests (unit tests for the calendar logic; integration tests for every view, URL state, shortcuts, swipe, editing and XP, plus the desktop week grid). Tests now always get the phone layout: newer jsdom has its own `matchMedia`, which measured a 1024px window. Lint is clean. Main bundle 156 KB gzipped.
 
+### Phase 3b: Add menu and Add from a file (12 Dec 2026)
+- **One Add menu** (`components/capture/AddMenu.jsx`, built on a new generic `ui/MenuButton`) replaces the separate buttons on the Dashboard, My Schedule, Tasks and Fixed Timetable. "Type it in" opens the existing task, exam or event, and class dialogs; "Bring it in" offers From a photo and From a file. Arrow keys, Home, End, Escape and Tab work as in a native menu.
+- **Add from a file** reads, in the browser with nothing uploaded:
+  - PDF: text PDFs through PDF.js (`pdfjs-dist`, loaded only when a PDF is opened), keeping word positions so tables survive; scanned pages are rendered and read with OCR. Up to 20 pages; password-protected files get a clear message.
+  - Excel (`.xlsx`, `.xlsm`), Word (`.docx`), CSV, TSV and text, through in-house readers (`lib/zip.js` uses the browser's built-in unzip). Old `.xls` and `.doc`, PowerPoint, HEIC, Numbers and Pages files get a specific "save it as…" message.
+  - Photos: the existing OCR, now also reading table layouts. Table borders are erased before reading (`lib/ruledLines.js`), which fixed photos of timetable grids losing their header and lunch rows.
+- **Timetable recognition** (`lib/timetableImport.js`): grids with days across or down, lists with Day / Time / Subject / Room columns, and lines such as "Mon–Fri 9:00–10:30 Stand-up". It understands day ranges ("Tue & Thu", "weekdays"), most time formats ("9.00–10.30", "0900–1030 hrs", "11–1"), rooms in a cell, breaks and back-to-back slots. Dated items in the same file still go through the Phase 2 extractor.
+- **Re-uploads** (`lib/importDiff.js`): each item is New, Changed (shown with "Was: …"), Already saved or Not in this upload. "Compare with" picks the earlier file automatically by name ("Timetable v2 (revised).docx" matches "timetable.xlsx"), and removals are only proposed against that file. Days the new file doesn't cover are left alone. A moved exam takes its open revision tasks with it.
+- **Review step:** weekly classes and dated items in separate sections, already-saved items folded away, each class editable (title, days, times, location, type), and "Show what we read" for the raw text. The save button says what will happen ("Add 4 items", "Save 6 changes").
+- **Where items came from:** tasks, exams, events and classes now record `source` (manual, photo or file) and the file name, shown as "Photo" or "File" badges. Schema v3, with a migration from v2.
+- **Samples:** "Try a sample timetable" (`public/samples/mba-timetable.xlsx`) next to "Try a sample email".
+- **Quality checks:** 258 tests (unit tests for every reader, timetable recognition and the comparison; integration tests for the Add menu, photo and file imports, a re-upload with changes and removals, and unreadable files). Checked in Chromium with a text PDF, a scanned PDF, a timetable photo and the sample Excel, Word and CSV files, also under `/SatsOps/`. PDF.js loads in its own chunk (444 KB) only when needed; the main bundle is 172 KB gzipped.
+
 ## 9. Pending work and open questions
 
-- [ ] **Phase 3b: Add from file** (approved, with `pdfjs-dist`), then **3c: Plan my day, export and share card**.
+- [ ] **Phase 3c: Plan my day, export and share card** (next, awaiting the go-ahead).
+- [ ] Add from a file reads English text only, and photos of handwritten or skewed timetables can still be misread; the review step catches this. A vision model in Phase 7 would help.
 - [ ] Confirm what "easier to fetch it down" means: read as export/download (`.ics` and share card). Adjust if it meant something else.
 - [ ] Phase 5: automatic achievement unlocking. Phase 1 displays seeded unlocks only.
 - [ ] Phase 3c: replace the seeded schedule blocks (today only) with ones from Plan my day.
 - [ ] Phase 7: decide whether to keep in-browser OCR or move to a vision model via an Edge Function (better on photos of paper and handwriting).
-- [ ] Code-split routes: the main chunk is now 508 KB raw (156 KB gzipped), just over Vite's 500 KB warning. React Router's route `lazy` would load each page on demand. OCR is already split out.
+- [ ] Code-split routes: the main chunk is now 554 KB raw (172 KB gzipped), over Vite's 500 KB warning. React Router's route `lazy` would load each page on demand. OCR and PDF.js are already split out.
 - [ ] Linked revision tasks stay when their exam is deleted; the dialog says so. Revisit if users want them removed together.
 - [ ] Fixed events support `validFrom`/`validTo` in data but the dialog does not expose them yet (term start and end dates).
 
@@ -403,3 +431,4 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 | 2026-12-11 | Code pushed to GitHub (`satspatil98-del/SatsOps`, public). GitHub Pages deployment added: the workflow runs lint and tests, builds for `/SatsOps/` and publishes to https://satspatil98-del.github.io/SatsOps/. Router basename and asset paths now follow the base path. |
 | 2026-12-11 | Phase 3 scope expanded at the user's request: calendar views, Gen Z-friendly design, Add from file (PDF, Excel/CSV, Word, images) with update-by-reimport (moved from Phase 7), export and share card. Installable and store apps deferred to a new Phase 9. |
 | 2026-12-11 | Phase 3 plan approved. 3a built and verified: My Schedule calendar (day, week and month views, free time, URL state, swipe and keyboard shortcuts, editing from the calendar), `lib/calendar.js`, timetable dialogs moved to `components/timetable/`, arrow keys in `SegmentedControl`, 198 tests. |
+| 2026-12-12 | 3b scope widened at the user's request: one Add menu (type it in, photo, file) on every planning page. 3b built and verified: `pdfjs-dist` added (lazy), in-house Excel, Word and CSV readers, timetable recognition, re-upload comparison, table-border removal before OCR, schema v3 (`source`, `sourceFile`), 258 tests. |
