@@ -155,14 +155,25 @@ describe('dashboard (Phase 3c)', () => {
     await waitFor(() => expect(todayXp()).toBe(before + 10))
   })
 
-  it('colours the background with the time of day', async () => {
+  it('colours the background and the Today card’s sky with the time of day', async () => {
     const { container } = await renderDashboard()
     expect(container.querySelector('[data-period]').dataset.period).toBe('day')
+    const today = card('Good morning, Aarav')
+    expect(today.querySelector('[data-period]').dataset.period).toBe('day')
+    expect(today.classList.contains('dark')).toBe(false)
   })
 
-  it('switches to the night sky in the evening', async () => {
+  it('switches to the night sky in the evening, with the Today card in night colours', async () => {
     setTime(21, 30)
     const { container } = await renderDashboard('Good evening, Aarav')
     expect(container.querySelector('[data-period]').dataset.period).toBe('night')
+    const today = card('Good evening, Aarav')
+    expect(today.querySelector('[data-period]').dataset.period).toBe('night')
+    // After sunset the card uses the dark text colours, even in the light theme.
+    expect(today.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    // Dialogs opened from the card keep the app's own theme.
+    chooseAdd('Task')
+    expect(today.contains(screen.getByRole('dialog', { name: 'Add task' }))).toBe(false)
   })
 })
