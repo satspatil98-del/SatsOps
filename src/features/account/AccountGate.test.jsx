@@ -51,6 +51,7 @@ describe('signing in', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: /Plan your week/ })).toBeTruthy()
     expect(screen.getByText(/We use your Google name, email and photo/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe('/privacy.html')
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))

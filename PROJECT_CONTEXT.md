@@ -164,6 +164,7 @@ satsops/
 ├── public/
 │   ├── favicon.svg
 │   ├── og-image.png              # 1200×630 link-preview card (WhatsApp, LinkedIn …)
+│   ├── privacy.html              # Privacy policy (static; Google needs it to publish the sign-in)
 │   ├── samples/                  # exam-email.png ("Try a sample email") and
 │   │                             # mba-timetable.xlsx ("Try a sample timetable")
 │   └── ocr/                      # OCR worker, WASM core and English data (copied by
@@ -353,6 +354,7 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | Settings | Account card with Sign out; **Clear everything** empties the planner but keeps the profile and theme |
 | Security | Row-Level Security: people read and change only their own profile and can send feedback but not read it. Only the publishable key ships in the page; the `service_role` key and Google client secret never touch the repository |
 | Link preview | Open Graph tags and a 1200×630 card, so the link shows a proper preview on WhatsApp and LinkedIn |
+| Privacy policy | A static page, `public/privacy.html`, linked from the sign-in screen. Google requires a home page and privacy policy link before the sign-in can be published to everyone |
 | Without Supabase | With no `VITE_SUPABASE_URL`, nothing changes: no sign-in, sample data, no feedback button, and the Supabase code is never downloaded |
 
 **Dependency approved:** `@supabase/supabase-js` (MIT), loaded lazily in its own chunk.
@@ -464,6 +466,7 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 - **Feedback:** `components/feedback/` (button, dialog, star rating). Validation and the row shape live in `lib/feedback.js`.
 - **Settings:** account card (avatar, name, email, Sign out, Send feedback), Clear everything (with a confirmation), and copy that explains where data is kept. The dashboard's Habits and Goals cards now show an empty state for a fresh planner.
 - **Database:** `supabase/schema.sql` creates `profiles` and `feedback` with check constraints and Row-Level Security; `docs/accounts-setup.md` walks through Supabase and Google Cloud step by step.
+- **Privacy policy:** `public/privacy.html` (static, works without signing in, light and dark), linked from the sign-in screen. It lists exactly what is collected, where it is kept, and how to delete it. Added during setup because Google's Branding page needs it before the app can be published.
 - **Sharing:** link-preview tags and `public/og-image.png`; the deploy workflow passes the site address, the commit id (shown as the app version in feedback) and the Supabase settings to the build.
 - **Quality checks:** 299 tests (unit tests for account and feedback rules and per-account storage; 15 integration tests for the whole account flow; a test that a build without Supabase shows no account controls). Checked end to end in Chromium against a stubbed Supabase, also under `/SatsOps/`. The Supabase client loads in its own chunk (219 KB raw) only when sign-in is on; the main bundle is 182 KB gzipped.
 
@@ -496,3 +499,4 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | 2026-12-11 | Phase 3 plan approved. 3a built and verified: My Schedule calendar (day, week and month views, free time, URL state, swipe and keyboard shortcuts, editing from the calendar), `lib/calendar.js`, timetable dialogs moved to `components/timetable/`, arrow keys in `SegmentedControl`, 198 tests. |
 | 2026-12-12 | 3b scope widened at the user's request: one Add menu (type it in, photo, file) on every planning page. 3b built and verified: `pdfjs-dist` added (lazy), in-house Excel, Word and CSV readers, timetable recognition, re-upload comparison, table-border removal before OCR, schema v3 (`source`, `sourceFile`), 258 tests. |
 | 2026-12-12 | Phase 6a pulled forward before 3c at the user's request, so friends can try a shareable link. Built and verified: Google sign-in through Supabase (`@supabase/supabase-js` approved, lazy), setup screen, per-account storage on the device, feedback, Sign out and Clear everything, `profiles` and `feedback` tables with Row-Level Security, link preview, setup guide, 299 tests. Waiting for the Supabase keys to go live. |
+| 2026-12-12 | Privacy policy page added (`public/privacy.html`, linked from the sign-in screen): Google requires a home page and privacy policy link before an external app can be published. Setup guide updated with the Branding step. |

@@ -57,7 +57,13 @@ export function SignInScreen() {
             {isRedirecting ? 'Opening Google…' : 'Continue with Google'}
           </button>
           <p className="mt-3 max-w-sm text-[12.5px] leading-relaxed text-ink-subtle">
-            We use your Google name, email and photo to create your account. Your planner is saved on this device.
+            We use your Google name, email and photo to create your account. Your planner is saved on this device.{' '}
+            <a
+              href={`${import.meta.env.BASE_URL}privacy.html`}
+              className="rounded-sm font-medium text-ink-muted underline decoration-line-strong underline-offset-2 transition-colors duration-150 hover:text-ink hover:decoration-current focus-visible:ring-3 focus-visible:ring-brand-500/30 focus-visible:outline-none"
+            >
+              Privacy policy
+            </a>
           </p>
 
           <ul className="mt-10 space-y-4 border-t border-line pt-8">

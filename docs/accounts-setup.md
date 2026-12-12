@@ -40,10 +40,17 @@ In a new tab, go to [console.cloud.google.com](https://console.cloud.google.com)
 2. **App name:** `SatsOps`. **User support email:** your email. **Next.**
 3. **Audience:** External. **Next.**
 4. **Contact information:** your email. **Next**, tick the agreement, **Create**.
-5. Don't upload a logo: a logo makes Google review the app first, which can take days.
+5. Open **Branding** and fill in **App domain** (Google won't let you publish the app without these):
+   - **Application home page:** `https://satspatil98-del.github.io/SatsOps/`
+   - **Application privacy policy link:** `https://satspatil98-del.github.io/SatsOps/privacy.html`
+   - **Application terms of service link:** leave empty.
+   - **Authorized domains** → Add domain: `satspatil98-del.github.io`, then Add domain again: your Supabase address without `https://`, e.g. `abcdefghijkl.supabase.co`.
+   - **Save.**
+6. Don't upload a logo: a logo makes Google review the app first, which can take days.
 
 **c. Let anyone with a Google account sign in**
 1. Open **Audience** → under Publishing status, **Publish app** → **Confirm**. It should now say **In production**.
+   If **Publish app** is greyed out, the Branding page (step b5) is missing the home page, the privacy policy link or an authorized domain.
    Left in "Testing", only people you list by email could sign in.
    SatsOps asks only for name, email and profile picture, so Google doesn't need to verify it.
 
@@ -115,12 +122,14 @@ Each person's planner stays on their own phone or laptop for now. Syncing it bet
   order by f.created_at desc;
   ```
   Use the download button under the results to get a CSV for Excel or Google Sheets.
+- **Deleting someone's account** (the privacy policy promises this on request): **Authentication → Users** → the ⋯ menu on their row → **Delete user**. Their profile and feedback are deleted with it.
 
 ## If something goes wrong
 
 | What you see | What to check |
 |---|---|
 | Google says **Error 400: redirect_uri_mismatch** | Step 3e: the redirect URI must be exactly the Supabase callback URL, with no extra spaces or slash |
+| **Publish app** is greyed out ("complete your configuration on the Branding page") | Step 3b5: home page, privacy policy link and both authorized domains, then Save |
 | Google says **Access blocked** or the app is "in testing" | Step 3c: Publish app, so it says In production |
 | SatsOps says "Google sign-in isn't set up correctly yet" | Step 4 (Google switched on and saved) and step 5 (Site URL and Redirect URL) |
 | After choosing an account you land on the Supabase page or a blank page | Step 5: the Redirect URL must end in `/SatsOps/**` |
