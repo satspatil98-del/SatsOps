@@ -5,6 +5,18 @@ import { readDb, writeDb } from './storage.js'
 const MIGRATIONS = {
   // v1 → v2: one-off dated events (exams, deadlines from photos).
   1: (db) => ({ ...db, events: db.events ?? [], schemaVersion: 2 }),
+  // v2 → v3: every task, event and class records where it came from (typed, photo or file).
+  2: (db) => ({
+    ...db,
+    tasks: (db.tasks ?? []).map((task) => ({
+      ...task,
+      source: task.source ?? (task.notes?.includes('Added from a photo') ? 'photo' : 'manual'),
+      sourceFile: task.sourceFile ?? null,
+    })),
+    events: (db.events ?? []).map((event) => ({ ...event, source: event.source ?? 'manual', sourceFile: event.sourceFile ?? null })),
+    fixedEvents: (db.fixedEvents ?? []).map((event) => ({ ...event, source: event.source ?? 'manual', sourceFile: event.sourceFile ?? null })),
+    schemaVersion: 3,
+  }),
 }
 
 /** Bring stored data up to the current schema, or null if it can't be upgraded. */

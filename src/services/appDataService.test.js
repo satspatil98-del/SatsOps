@@ -6,7 +6,31 @@ describe('migrate', () => {
   it('upgrades v1 data by adding an empty events list', () => {
     const v1 = { schemaVersion: 1, tasks: [{ id: 't1' }] }
     const migrated = migrate(v1)
-    expect(migrated).toEqual({ schemaVersion: SCHEMA_VERSION, tasks: [{ id: 't1' }], events: [] })
+    expect(migrated.events).toEqual([])
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION)
+  })
+
+  it('upgrades v2 data by recording where each item came from', () => {
+    const v2 = {
+      schemaVersion: 2,
+      tasks: [
+        { id: 't1', notes: 'Due by 5:00 pm. Added from a photo.' },
+        { id: 't2', notes: '' },
+      ],
+      events: [{ id: 'e1', source: 'photo' }, { id: 'e2' }],
+      fixedEvents: [{ id: 'f1', source: 'manual' }],
+    }
+    const migrated = migrate(v2)
+    expect(migrated.schemaVersion).toBe(3)
+    expect(migrated.tasks.map(({ source, sourceFile }) => [source, sourceFile])).toEqual([
+      ['photo', null],
+      ['manual', null],
+    ])
+    expect(migrated.events.map(({ source, sourceFile }) => [source, sourceFile])).toEqual([
+      ['photo', null],
+      ['manual', null],
+    ])
+    expect(migrated.fixedEvents[0]).toEqual({ id: 'f1', source: 'manual', sourceFile: null })
   })
 
   it('returns current data unchanged (same object)', () => {

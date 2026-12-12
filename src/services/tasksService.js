@@ -2,9 +2,15 @@ import { TASK_STATUS } from '../lib/tasks.js'
 import { newEntity } from './entity.js'
 import { insertItem, patchItem, removeWhere } from './storage.js'
 
-/** Create a task from validated values (see validateTaskInput). */
+/**
+ * Create a task from validated values (see validateTaskInput), plus optional
+ * source ('manual' | 'photo' | 'file') and sourceFile (the upload's file name).
+ */
 export async function createTask(values) {
-  return insertItem('tasks', newEntity({ ...values, status: TASK_STATUS.TODO, completedAt: null }))
+  return insertItem(
+    'tasks',
+    newEntity({ source: 'manual', sourceFile: null, ...values, status: TASK_STATUS.TODO, completedAt: null }),
+  )
 }
 
 /** Update editable fields of a task. */

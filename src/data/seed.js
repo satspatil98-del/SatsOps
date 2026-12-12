@@ -5,7 +5,7 @@ import { getCurrentStreak } from '../lib/streaks.js'
 /** Single local user until Supabase auth arrives (Phase 6). */
 export const LOCAL_USER_ID = 'local-user'
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 /** Total XP the sample user starts with: Level 9 (Operator), 385/500 XP to Level 10. */
 const SAMPLE_TOTAL_XP = 2585
@@ -61,6 +61,7 @@ export function createSeedData(now = new Date()) {
     validFrom: addDays(today, -45),
     validTo: null,
     source: 'manual',
+    sourceFile: null,
   })
 
   const fixedEvents = [
@@ -85,6 +86,8 @@ export function createSeedData(now = new Date()) {
     category,
     status: completedAt ? 'done' : 'todo',
     completedAt,
+    source: 'manual',
+    sourceFile: null,
   })
 
   const todayTasks = {
@@ -336,7 +339,7 @@ export function createSeedData(now = new Date()) {
   )
 
   // ------------------------------------------------- one-off dated events
-  const oneOffEvent = (fields) => ({ ...base(addDays(today, -5)), notes: '', source: 'manual', linkedTaskIds: [], ...fields })
+  const oneOffEvent = (fields) => ({ ...base(addDays(today, -5)), notes: '', source: 'manual', sourceFile: null, linkedTaskIds: [], ...fields })
 
   const events = [
     oneOffEvent({

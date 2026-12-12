@@ -3,8 +3,9 @@ import { insertItem, patchItem, removeWhere } from './storage.js'
 
 // ---------------------------------------------- recurring weekly commitments
 
+/** @param {object} values validated class fields, plus optional source ('manual' | 'photo' | 'file') and sourceFile */
 export async function createFixedEvent(values) {
-  return insertItem('fixedEvents', newEntity({ ...values, validFrom: null, validTo: null, source: 'manual' }))
+  return insertItem('fixedEvents', newEntity({ validFrom: null, validTo: null, source: 'manual', sourceFile: null, ...values }))
 }
 
 export async function updateFixedEvent(id, values) {
@@ -17,9 +18,9 @@ export async function deleteFixedEvent(id) {
 
 // ---------------------------------------------------- one-off dated events
 
-/** @param {object} values validated event fields, plus optional source ('manual' | 'photo') and linkedTaskIds */
+/** @param {object} values validated event fields, plus optional source ('manual' | 'photo' | 'file'), sourceFile and linkedTaskIds */
 export async function createEvent(values) {
-  return insertItem('events', newEntity({ source: 'manual', linkedTaskIds: [], ...values }))
+  return insertItem('events', newEntity({ source: 'manual', sourceFile: null, linkedTaskIds: [], ...values }))
 }
 
 export async function updateEvent(id, values) {
