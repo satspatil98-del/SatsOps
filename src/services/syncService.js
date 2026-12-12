@@ -141,8 +141,9 @@ async function drain(run) {
         run.hasLocalChanges = true // unsure what reached the account: compare in full next time
         const failure = describeFailure(error)
         setStatus(failure)
-        // Nothing to retry until the page is reloaded (or the table is created).
-        if (failure.state === 'not-set-up' || failure.state === 'outdated') run.isHalted = true
+        // A newer app saved the online copy: only a reload helps. (A missing table is retried on the
+        // next change, focus or minute, so creating it starts sync without a reload.)
+        if (failure.state === 'outdated') run.isHalted = true
         return
       }
     }

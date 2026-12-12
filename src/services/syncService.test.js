@@ -214,15 +214,16 @@ describe('after a change', () => {
 })
 
 describe('when sync can’t run', () => {
-  it('says so when the planners table isn’t set up, and stops trying until asked', async () => {
+  it('says so when the planners table isn’t set up, and starts syncing once it is, without a reload', async () => {
     onThisDevice(plannerWith(newTask('Essay')))
-    cloud.fetchCloudPlanner.mockRejectedValue(new cloud.SyncNotSetUpError())
-
+    cloud.fetchCloudPlanner.mockRejectedValueOnce(new cloud.SyncNotSetUpError())
     expect((await startSync(ACCOUNT)).state).toBe('not-set-up')
+    expect(online.row).toBeNull()
+
+    // The owner runs the SQL; the next change (or focus, or the minute check) syncs.
     await insertItem('tasks', newTask('More'))
-    await syncNow()
-    expect(cloud.fetchCloudPlanner).toHaveBeenCalledTimes(2) // only the first sync and Sync now
-    expect(deviceTitles()).toEqual(['Essay', 'More'])
+    expect((await flushSync()).state).toBe('synced')
+    expect(onlineTitles()).toEqual(['Essay', 'More'])
   })
 
   it('never overwrites an online copy saved by a newer version', async () => {
