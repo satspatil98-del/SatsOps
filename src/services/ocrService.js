@@ -5,6 +5,8 @@
  */
 
 import { removeRuledLines } from '../lib/ruledLines.js'
+import { estimateSkew, flattenShading, localMeans, toInkMask, toLuminance } from '../lib/imageInk.js'
+import { findInk, findTableGrid, isOnlyRule, median } from '../lib/tableGrid.js'
 
 const MAX_SIDE = 2400
 const SMALL_SIDE = 1200
@@ -50,18 +52,31 @@ async function getWorker() {
   return workerPromise
 }
 
-/** Scale the image so text is a comfortable size for OCR (upscale small screenshots, shrink huge photos). */
-async function prepareImage(file) {
-  const bitmap = await createImageBitmap(file)
-  const longest = Math.max(bitmap.width, bitmap.height)
-  const scale = longest > MAX_SIDE ? MAX_SIDE / longest : longest < SMALL_SIDE ? 2 : 1
+/** The image on a white canvas, scaled by `scale` and turned by `degrees` (clockwise) about its centre. */
+function drawOnCanvas(bitmap, scale, degrees = 0) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)
   canvas.height = Math.round(bitmap.height * scale)
   const context = canvas.getContext('2d', { willReadFrequently: true })
   context.fillStyle = '#fff' // flatten transparency onto white
   context.fillRect(0, 0, canvas.width, canvas.height)
+  context.imageSmoothingQuality = 'high'
+  if (degrees) {
+    context.translate(canvas.width / 2, canvas.height / 2)
+    context.rotate((degrees * Math.PI) / 180)
+    context.translate(-canvas.width / 2, -canvas.height / 2)
+  }
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  return { canvas, context }
+}
+
+/** Scale the image so text is a comfortable size for OCR (upscale small screenshots, shrink huge photos). */
+async function prepareImage(file) {
+  const bitmap = await createImageBitmap(file)
+  const longest = Math.max(bitmap.width, bitmap.height)
+  const scale = longest > MAX_SIDE ? MAX_SIDE / longest : longest < SMALL_SIDE ? 2 : 1
+  const { canvas, context } = drawOnCanvas(bitmap, scale)
   bitmap.close?.()
   // Table borders make OCR skip whole rows; erase them first.
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
@@ -111,6 +126,133 @@ export async function recognizeImage(file, { onProgress, withLayout = false } = 
   } finally {
     reportProgress = null
   }
+}
+
+/** Line height (in pixels) that text recognition reads best. */
+const TARGET_LINE = 40
+const MAX_TABLE_SCALE = 4
+const MAX_SHEET_SIDE = 16000
+const SHEET_MARGIN = 24
+/** Words that are only leftover border marks. */
+const BORDER_MARKS = /^[|¦!~_=]+$/
+
+/**
+ * One line of text from recognised words. Unlike a whole page, a cut-out cell
+ * holds only real text, so even a low-confidence word ("POLICY#") is kept.
+ */
+function lineText(line) {
+  return (line.words ?? [])
+    .filter((word) => word.text?.trim() && !BORDER_MARKS.test(word.text.trim()))
+    .map((word) => word.text.trim())
+    .join(' ')
+}
+
+/**
+ * Read a photo of a ruled table cell by cell. Each cell's text is cut out,
+ * scaled to a size OCR reads well and stacked on one tall sheet with space in
+ * between, so one recognition pass reads every cell and no text can run into a
+ * neighbouring cell. The text above and below the table is read too.
+ * @param {File | Blob} file
+ * @param {{ onProgress?: ({ stage: 'loading' | 'reading', progress: number }) => void }} options
+ * @returns {Promise<{ before: string, rows: string[][], after: string } | null>} null when there is no ruled table
+ */
+export async function recognizeTable(file, { onProgress } = {}) {
+  const bitmap = await createImageBitmap(file)
+  const longest = Math.max(bitmap.width, bitmap.height)
+  const photoScale = longest > MAX_SIDE ? MAX_SIDE / longest : 1
+  let { canvas, context } = drawOnCanvas(bitmap, photoScale)
+  const { width, height } = canvas
+  const look = () => {
+    const pixels = context.getImageData(0, 0, width, height)
+    const luminance = toLuminance(pixels.data, width, height)
+    const means = localMeans(luminance, width, height)
+    return { pixels, luminance, means, mask: toInkMask(luminance, means, width, height) }
+  }
+  let page = look()
+  // A photo of a page is rarely straight: turn it level so ruled lines run along pixel rows.
+  const skew = estimateSkew(page.mask, width, height)
+  if (Math.abs(skew) >= 0.2) {
+    ;({ canvas, context } = drawOnCanvas(bitmap, photoScale, -skew))
+    page = look()
+  }
+  bitmap.close?.()
+  const { pixels, mask } = page
+  const grid = findTableGrid(mask, width, height)
+  if (!grid) return null
+
+  const cells = grid.cells.map((cell) => ({ ...cell, ink: findInk(mask, width, cell.box) }))
+  const textHeight = median(cells.flatMap((cell) => cell.ink?.lineHeights ?? []).filter((lineHeight) => lineHeight >= 4))
+  if (!textHeight) return null
+
+  // Cells with words in them ("------" means empty), then the text above and below the table.
+  const regions = cells.filter((cell) => !isOnlyRule(cell.ink, textHeight)).map((cell) => ({ cell, box: cell.ink.box, lines: [] }))
+  const above = grid.box.y0 > 4 ? findInk(mask, width, { x0: 0, y0: 0, x1: width - 1, y1: grid.box.y0 - 1 }, 0) : null
+  const below = grid.box.y1 < height - 5 ? findInk(mask, width, { x0: 0, y0: grid.box.y1 + 1, x1: width - 1, y1: height - 1 }, 0) : null
+  if (above) regions.unshift({ place: 'before', box: above.box, lines: [] })
+  if (below) regions.push({ place: 'after', box: below.box, lines: [] })
+
+  // Even lighting, and no borders in the cut-outs.
+  flattenShading(pixels.data, page.luminance, page.means, width, height)
+  removeRuledLines(pixels.data, width, height)
+  context.putImageData(pixels, 0, 0)
+
+  const margin = 2
+  const sizes = regions.map(({ box }) => ({
+    x: Math.max(0, box.x0 - margin),
+    y: Math.max(0, box.y0 - margin),
+    width: Math.min(width - 1, box.x1 + margin) - Math.max(0, box.x0 - margin) + 1,
+    height: Math.min(height - 1, box.y1 + margin) - Math.max(0, box.y0 - margin) + 1,
+  }))
+  let sheetScale = Math.min(MAX_TABLE_SCALE, Math.max(1, TARGET_LINE / textHeight))
+  const gap = TARGET_LINE
+  const sheetHeight = (factor) => sizes.reduce((total, size) => total + size.height * factor + gap, SHEET_MARGIN * 2)
+  const widest = Math.max(...sizes.map((size) => size.width))
+  sheetScale = Math.min(sheetScale, (MAX_SHEET_SIDE - SHEET_MARGIN * 2) / widest)
+  while (sheetScale > 1 && sheetHeight(sheetScale) > MAX_SHEET_SIDE) sheetScale -= 0.25
+
+  const sheet = document.createElement('canvas')
+  sheet.width = Math.ceil(widest * sheetScale + SHEET_MARGIN * 2)
+  sheet.height = Math.ceil(sheetHeight(sheetScale))
+  const sheetContext = sheet.getContext('2d')
+  sheetContext.fillStyle = '#fff'
+  sheetContext.fillRect(0, 0, sheet.width, sheet.height)
+  sheetContext.imageSmoothingQuality = 'high'
+  let top = SHEET_MARGIN
+  regions.forEach((region, index) => {
+    const size = sizes[index]
+    const drawnHeight = size.height * sheetScale
+    sheetContext.drawImage(canvas, size.x, size.y, size.width, size.height, SHEET_MARGIN, top, size.width * sheetScale, drawnHeight)
+    region.top = top - gap / 2
+    region.bottom = top + drawnHeight + gap / 2
+    top += drawnHeight + gap
+  })
+
+  reportProgress = onProgress ?? null
+  try {
+    onProgress?.({ stage: 'loading', progress: 0 })
+    const worker = await getWorker()
+    const { data } = await worker.recognize(sheet, {}, { blocks: true })
+    onProgress?.({ stage: 'reading', progress: 1 })
+    for (const block of data.blocks ?? []) {
+      for (const paragraph of block.paragraphs ?? []) {
+        for (const line of paragraph.lines ?? []) {
+          const middle = (line.bbox.y0 + line.bbox.y1) / 2
+          const region = regions.find((candidate) => middle >= candidate.top && middle < candidate.bottom)
+          const text = lineText(line)
+          if (region && text) region.lines.push(text)
+        }
+      }
+    }
+  } finally {
+    reportProgress = null
+  }
+
+  const rows = Array.from({ length: grid.rowCount }, () => Array.from({ length: grid.columnCount }, () => ''))
+  for (const region of regions) {
+    if (region.cell) rows[region.cell.row][region.cell.column] = region.lines.join('\n')
+  }
+  const textOf = (place) => regions.find((region) => region.place === place)?.lines.join('\n') ?? ''
+  return { before: textOf('before'), rows, after: textOf('after') }
 }
 
 /** Stop any recognition in progress and free the worker (e.g. when the user cancels). */

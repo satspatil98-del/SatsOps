@@ -1,15 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { recognizeImage } from '../../services/ocrService.js'
+import { recognizeImage, recognizeTable } from '../../services/ocrService.js'
 import { chooseAdd } from '../../test/addMenu.js'
 import { pinToday } from '../../test/fakeToday.js'
+import { EXAM_GRID_AFTER, EXAM_GRID_HEADING, EXAM_GRID_ROWS } from '../../test/fixtures/examGrid.js'
 import { SAMPLE_EMAIL_TEXT } from '../../test/fixtures/sampleEmail.js'
 import { renderApp } from '../../test/renderApp.jsx'
 
-// Real OCR is checked in the browser; here it returns the sample email's text.
+// Real OCR is checked in the browser; here it returns the sample email's text
+// (an email has no ruled table, so the table reader finds nothing).
 vi.mock('../../services/ocrService.js', () => ({
   recognizeImage: vi.fn(),
+  recognizeTable: vi.fn(),
   cancelRecognition: vi.fn(async () => {}),
 }))
 
@@ -20,6 +23,7 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:preview')
   URL.revokeObjectURL = vi.fn()
   vi.mocked(recognizeImage).mockResolvedValue({ text: SAMPLE_EMAIL_TEXT, confidence: 95 })
+  vi.mocked(recognizeTable).mockResolvedValue(null)
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -105,6 +109,32 @@ describe('Add from a photo', () => {
     const row = within(events).getByRole('button', { name: /Corporate Finance end-term exam/ })
     expect(row.textContent).toMatch(/From photo/)
     expect(row.textContent).toMatch(/in 34 days/)
+  })
+
+  it('reads a photo of an exam timetable cell by cell into timed exams', async () => {
+    vi.mocked(recognizeTable).mockResolvedValue({ before: EXAM_GRID_HEADING, rows: EXAM_GRID_ROWS, after: EXAM_GRID_AFTER })
+    await open('From a photo')
+    const saveButton = await uploadPhoto(image('exam-timetable.jpg', 'image/jpeg'))
+    const dialog = within(photoDialog())
+
+    expect(recognizeImage).not.toHaveBeenCalled()
+    expect(dialog.getByText('We found 12 exams.')).toBeTruthy()
+    expect(saveButton.textContent).toBe('Add 12 items')
+    const titles = dialog.getAllByLabelText('Title').map((input) => input.value)
+    expect(titles.slice(0, 2)).toEqual(['Corporate Valuation and Restructuring final exam', 'Negotiation Skills final exam'])
+    expect(titles.some((title) => /university|november/i.test(title))).toBe(false)
+
+    fireEvent.click(saveButton)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add from a photo' })).toBeNull())
+    const stored = JSON.parse(window.localStorage.getItem('satsops:v1'))
+    expect(stored.events.filter((event) => event.type === 'exam' && event.source === 'photo')).toHaveLength(12)
+    expect(stored.events.find((event) => event.title === 'Public Economics final exam')).toMatchObject({
+      date: '2027-01-15',
+      startTime: '09:00',
+      endTime: '11:00',
+      source: 'photo',
+      sourceFile: 'exam-timetable.jpg',
+    })
   })
 
   it('validates edits before saving', async () => {

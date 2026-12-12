@@ -281,7 +281,8 @@ export function findLocation(text) {
   return /zoom|meet|teams/i.test(value) ? toTitleCase(value) : toTitleCase(value).replace(/\b([a-z])$/i, (c) => c.toUpperCase())
 }
 
-function detectType(text) {
+/** Exam, task or event, from the words used. */
+export function detectType(text) {
   if (EXAM_WORDS.test(text)) return 'exam'
   if (DEADLINE_WORDS.test(text)) return 'task'
   if (EVENT_WORDS.test(text)) return 'event'
@@ -289,7 +290,7 @@ function detectType(text) {
 }
 
 /** "mid-term exam", "quiz", "viva" … from the exam keyword match. */
-function examLabel(text) {
+export function examLabel(text) {
   const match = text.match(EXAM_WORDS)
   if (!match) return 'exam'
   const qualifier = match[1] ? match[1].toLowerCase().replace(/\s+/, '-') : ''
@@ -414,6 +415,43 @@ const FLAG_MESSAGES = {
   'relative-date': (item) => `Worked out from a relative date as ${formatLongDate(item.date)}.`,
   'past-date': () => 'This date has already passed.',
   'no-time': () => 'No time was found. Add one if you know it.',
+  'unread-date': (item) => `This row’s date couldn’t be read, so ${formatLongDate(item.date)} from the row above was used. Check it.`,
+  'weekday-mismatch': (item) => `The weekday shown doesn’t match ${formatLongDate(item.date)}. Check the date.`,
+}
+
+/**
+ * One found item in the shape the review uses, with a suggested priority and
+ * category, and flags for anything the user should check.
+ * @param {{ key: string, type: string, title: string, date: { dateKey: string, flags: string[] },
+ *   startTime?: string | null, endTime?: string | null, location?: string | null, sourceText: string, context?: string }} found
+ * @param {{ today: string, occupationType?: string }} options
+ */
+export function buildItem(found, { today, occupationType = 'student' }) {
+  const { key, type, title, date, startTime = null, endTime = null, location = null, sourceText, context = '' } = found
+  const daysAway = diffInDays(today, date.dateKey)
+  const item = {
+    key,
+    type,
+    title,
+    date: date.dateKey,
+    startTime: startTime ?? null,
+    endTime: endTime ?? null,
+    location: location ?? null,
+    priority: suggestPriority(type, daysAway),
+    category: suggestCategory(type, `${context} ${title}`, occupationType),
+    estimatedMinutes: type === 'task' ? 30 : null,
+    sourceText,
+    flags: [],
+  }
+  const flagKeys = [...date.flags]
+  if (daysAway < 0) flagKeys.push('past-date')
+  if (type !== 'task' && !item.startTime) flagKeys.push('no-time')
+  item.flags = flagKeys.map((flag) => ({
+    field: flag === 'no-time' ? 'time' : 'date',
+    code: flag,
+    message: FLAG_MESSAGES[flag](item),
+  }))
+  return item
 }
 
 // -------------------------------------------------------------- segmenting
@@ -518,30 +556,20 @@ export function extractItems(rawText, { today, occupationType = 'student' }) {
       header: segment.header,
     })
 
-    const daysAway = diffInDays(today, date.dateKey)
-    const item = {
-      key: `${date.dateKey}-${items.length}`,
-      type,
-      title,
-      date: date.dateKey,
-      startTime: times?.startTime ?? null,
-      endTime: times?.endTime ?? null,
-      location,
-      priority: suggestPriority(type, daysAway),
-      category: suggestCategory(type, `${subject} ${contextText}`, occupationType),
-      estimatedMinutes: type === 'task' ? 30 : null,
-      sourceText: tidy(segment.text),
-      flags: [],
-    }
-
-    const flagKeys = [...date.flags]
-    if (daysAway < 0) flagKeys.push('past-date')
-    if (type !== 'task' && !item.startTime) flagKeys.push('no-time')
-    item.flags = flagKeys.map((flag) => ({
-      field: flag === 'no-time' ? 'time' : 'date',
-      code: flag,
-      message: FLAG_MESSAGES[flag](item),
-    }))
+    const item = buildItem(
+      {
+        key: `${date.dateKey}-${items.length}`,
+        type,
+        title,
+        date,
+        startTime: times?.startTime,
+        endTime: times?.endTime,
+        location,
+        sourceText: tidy(segment.text),
+        context: `${subject} ${contextText}`,
+      },
+      { today, occupationType },
+    )
 
     const isDuplicate = items.some((existing) => existing.date === item.date && existing.title === item.title)
     if (!isDuplicate) items.push(item)

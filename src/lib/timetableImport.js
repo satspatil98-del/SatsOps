@@ -8,13 +8,15 @@
  * - lines of text: "Monday 9:00–10:30 Corporate Strategy, Room 204", or a weekday
  *   heading followed by timed lines
  *
- * Everything else (emails, exam tables, notices) goes to `extractItems`, which finds
- * exams, events and deadlines with dates.
+ * An exam grid (dates down the side, exam slots across the top, a subject in
+ * each cell) becomes one exam per filled cell. Everything else (emails, exam
+ * lists, notices) goes to `extractItems`, which finds exams, events and deadlines
+ * with dates.
  *
  * Class shape: { key, title, category, daysOfWeek, startTime, endTime, location, sourceText }
  */
-import { extractItems, findExplicitDates, findLocation } from './capture.js'
-import { minutesToTime, timeToMinutes } from './dates.js'
+import { buildItem, detectType, examLabel, extractItems, findExplicitDates, findLocation } from './capture.js'
+import { getDayOfWeek, minutesToTime, timeToMinutes } from './dates.js'
 
 const DAY_NAMES = [
   ['sunday', 'sun'],
@@ -408,6 +410,215 @@ function groupSlots(slots) {
 /** Monday first, Sunday last. */
 const sortDay = (day) => (day === 0 ? 7 : day)
 
+// ------------------------------------------- exam grids (dates × time slots)
+
+/** Columns that never hold an exam: row numbers, weekdays, rooms, notes. */
+const NOT_SUBJECT_HEADER = /\b(?:s\.?\s?no|sr\.?\s?no|serial|days?|venue|rooms?|halls?|location|place|remarks?|notes?|duration|reporting)\b/i
+/** A column headed "Subject" or "Course" means one exam per row: a list, not a grid. */
+const LIST_HEADER = /^(?:subject|course|course\s+name|paper|exam|examination|module|title)s?$/i
+/** Cells that mean "no exam in this slot". */
+const EMPTY_SLOT = /^(?:[-–—_.x/\s]+|n\/?a|nil|none|no\s+exams?|holiday|free|break)$/i
+/** A course code in brackets, "(701FI0E011)", or one cut off at the end of the cell. */
+const COURSE_CODE = /\(\s*[A-Z0-9][A-Z0-9 ./-]*\d[A-Z0-9 ./-]*\)?|\(\s*[A-Z0-9]{4,}\s*$/g
+/** What is left of a code whose start was misread: ":033)" at the end of a cell. */
+const CODE_FRAGMENT = /\s[^\sa-z]*\d[^\sa-z]*\)\s*$/
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with'])
+
+/** Mostly capital letters: a heading style worth turning into title case. */
+function isShouting(text) {
+  const letters = text.replace(/[^A-Za-z]/g, '')
+  return letters.length >= 6 && letters.replace(/[^A-Z]/g, '').length / letters.length >= 0.8
+}
+
+/** "MARKETING AND THE DIGITAL CONSUMER" → "Marketing and the Digital Consumer"; "AI" stays "AI". */
+function toTitleCase(text) {
+  // OCR reads a capital I as a lower-case l inside capitals ("Al-POWERED").
+  const fixed = text.replace(/(?<=[A-Z])l(?=[^a-z]|$)|(?<=^|[^A-Za-z])l(?=[A-Z])/g, 'I')
+  let isFirst = true
+  return fixed.replace(/[A-Za-z][A-Za-z']*/g, (word) => {
+    const lower = word.toLowerCase()
+    const result = !isFirst && SMALL_WORDS.has(lower) ? lower : word.length <= 2 ? word.toUpperCase() : lower.charAt(0).toUpperCase() + lower.slice(1)
+    isFirst = false
+    return result
+  })
+}
+
+/**
+ * A subject name from a table cell: lines joined (and words split by a hyphen
+ * at a line break mended), course codes and footnote marks dropped, capitals
+ * turned into title case.
+ */
+export function tidySubject(text) {
+  let value = (text ?? '').replace(/-\n(?=[a-z])/g, '').replace(/\s*\n\s*/g, ' ')
+  value = value.replace(COURSE_CODE, ' ').replace(CODE_FRAGMENT, ' ').replace(/[#*†‡]+(?=\s|$)/g, ' ')
+  value = clean(value).replace(/^[\s,;:|[\]{}()'"_~–—-]+|[\s,;:|[\]{}('"_~–—-]+$/g, '')
+  return isShouting(value) ? toTitleCase(value) : value
+}
+
+const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+const MONTH_START = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)'
+/** Letters OCR confuses with digits. */
+const OCR_DIGITS = { S: '5', s: '5', O: '0', o: '0', I: '1', l: '1', '|': '1', Z: '2', z: '2', B: '8', G: '6', b: '6', g: '9', q: '9' }
+/** Ends of weekday names, for cells cut off at the left ("onday", "uesday"). */
+const WEEKDAY_ENDINGS = [['nesday', 3], ['rsday', 4], ['esday', 2], ['turday', 6], ['riday', 5], ['onday', 1], ['unday', 0]]
+
+/** How many single-letter edits turn one word into another. */
+function editDistance(a, b) {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i]
+    for (let j = 1; j <= b.length; j += 1) {
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    previous = current
+  }
+  return previous[b.length]
+}
+
+/** Mend OCR slips in a date: "Decmber" → "December", "S January" → "5 January". */
+function repairDateText(text) {
+  const months = text.replace(/[A-Za-z]{5,}/g, (word) => MONTH_NAMES.find((month) => editDistance(word.toLowerCase(), month) <= 2) ?? word)
+  return months.replace(
+    new RegExp(`(^|[\\s,.])([0-9SsOoIl|ZzBGbgq]{1,2})(?=\\s*[,.]?\\s*${MONTH_START})`, 'gi'),
+    (match, lead, token) => lead + [...token].map((character) => OCR_DIGITS[character] ?? character).join(''),
+  )
+}
+
+/** The weekday named in a cell (even with its first letters cut off), or null. */
+function findWeekdayWord(text) {
+  for (const word of text.toLowerCase().match(/[a-z]+/g) ?? []) {
+    const day = parseWeekday(word)
+    if (day !== null) return day
+    const ending = WEEKDAY_ENDINGS.find(([end]) => word.length >= end.length && word.endsWith(end))
+    if (ending) return ending[1]
+  }
+  return null
+}
+
+/**
+ * The date in a cell of an exam grid's date column, mending OCR slips, and
+ * flagged when the weekday printed beside it doesn't match.
+ * @returns {{ dateKey: string, flags: string[] } | null}
+ */
+export function readDateCell(text, today) {
+  const value = clean(text)
+  if (!value) return null
+  const date = findExplicitDates(value, today)[0] ?? findExplicitDates(repairDateText(value), today)[0]
+  if (!date) return null
+  const flags = [...date.flags]
+  const weekday = findWeekdayWord(value)
+  if (weekday !== null && weekday !== getDayOfWeek(date.dateKey)) flags.push('weekday-mismatch')
+  return { dateKey: date.dateKey, flags }
+}
+
+/** Several subjects in one slot (electives), each ending in its course code. */
+function splitSubjects(cell) {
+  const codes = [...cell.matchAll(COURSE_CODE)]
+  if (codes.length < 2) return [cell]
+  const parts = []
+  let start = 0
+  for (const code of codes) {
+    parts.push(cell.slice(start, code.index + code[0].length))
+    start = code.index + code[0].length
+  }
+  if (clean(cell.slice(start))) parts[parts.length - 1] += cell.slice(start)
+  return parts
+}
+
+const isSubjectCell = (text) => {
+  const value = clean(text)
+  return value && !EMPTY_SLOT.test(value) && (value.match(/[A-Za-z]/g)?.length ?? 0) >= 3 && parseWeekday(value) === null
+}
+
+/**
+ * Exams from a grid with dates down one column and exam slots across: each
+ * slot's time comes from its column heading ("11:30 am to 1:30 pm"), a time
+ * column, or the cell itself. Returns null for anything else (a weekly
+ * timetable, or a list with one exam per row, which `extractItems` reads).
+ * @param {string[][]} rows
+ * @param {{ today: string, occupationType?: string, context?: string }} options context: the heading above the table
+ * @returns {{ items: object[] } | null}
+ */
+export function readExamGrid(rows, { today, occupationType = 'student', context = '' }) {
+  const width = Math.max(0, ...rows.map((row) => row.length))
+  const dateOf = (cell) => readDateCell(cell, today)
+  const dateCounts = Array.from({ length: width }, (_, column) => rows.filter((row) => dateOf(row[column])).length)
+  const dateColumn = dateCounts.indexOf(Math.max(...dateCounts))
+  if (dateColumn === -1 || dateCounts[dateColumn] < 2) return null
+
+  const firstDated = rows.findIndex((row) => dateOf(row[dateColumn]))
+  const header = rows.slice(0, firstDated)
+  const body = rows.slice(firstDated)
+  const headingOf = (column) => clean(header.map((row) => row[column] ?? '').join(' '))
+  if (header.some((row) => row.some((cell) => LIST_HEADER.test(clean(cell))))) return null
+
+  // A column of times sets each row's time; the other columns hold subjects.
+  const timeColumn = Array.from({ length: width }, (_, column) => column).find(
+    (column) => column !== dateColumn && body.filter((row) => parseTimeRange(row[column] ?? '')).length >= body.length * 0.5,
+  )
+  const subjectColumns = Array.from({ length: width }, (_, column) => column).filter(
+    (column) =>
+      column !== dateColumn &&
+      column !== timeColumn &&
+      !NOT_SUBJECT_HEADER.test(headingOf(column)) &&
+      body.some((row) => isSubjectCell(row[column])),
+  )
+  const slotTimes = Object.fromEntries(subjectColumns.map((column) => [column, parseTimeRange(headingOf(column))]))
+  if (subjectColumns.length < 2 && !subjectColumns.some((column) => slotTimes[column])) return null
+
+  const tableText = `${context} ${header.flat().join(' ')}`
+  const isExamTable = detectType(tableText) === 'exam' || /date\s*sheet/i.test(tableText)
+  const label = isExamTable ? examLabel(tableText) : ''
+  const items = []
+  let date = null
+  let dateText = ''
+  for (const row of body) {
+    const rowDate = dateOf(row[dateColumn])
+    if (rowDate) {
+      date = rowDate
+      dateText = clean(row[dateColumn])
+    } else if (clean(row[dateColumn]) && date) {
+      // A date we can't read: keep the one above (a merged cell's usual meaning), but say so.
+      date = { dateKey: date.dateKey, flags: ['unread-date'] }
+      dateText = clean(row[dateColumn])
+    }
+    if (!date) continue
+    const rowTime = timeColumn === undefined ? null : parseTimeRange(row[timeColumn] ?? '')
+    for (const column of subjectColumns) {
+      const cell = (row[column] ?? '').trim()
+      if (!isSubjectCell(cell)) continue
+      const cellTime = parseTimeRange(cell)
+      const time = cellTime ?? rowTime ?? slotTimes[column] ?? parseTimeRange(dateText)
+      for (const part of splitSubjects(cell)) {
+        const subject = tidySubject(cellTime ? part.replace(RANGE, ' ').replace(MILITARY_RANGE, ' ') : part)
+        if (!subject) continue
+        const timeText = clean(
+          cellTime ? cell.match(RANGE)?.[0] : rowTime ? row[timeColumn] : slotTimes[column] ? headingOf(column).match(RANGE)?.[0] : '',
+        )
+        const type = isExamTable ? 'exam' : time ? 'event' : detectType(`${context} ${cell}`)
+        const title = label && !new RegExp(`\\b${label.split(' ').at(-1)}\\b`, 'i').test(subject) ? `${subject} ${label}` : subject
+        if (items.some((item) => item.date === date.dateKey && item.title === title)) continue
+        items.push(
+          buildItem(
+            {
+              key: `grid-${items.length}`,
+              type,
+              title,
+              date,
+              startTime: time?.startTime,
+              endTime: time?.endTime,
+              sourceText: [dateText, timeText, clean(part)].filter(Boolean).join(' · '),
+              context: tableText,
+            },
+            { today, occupationType },
+          ),
+        )
+      }
+    }
+  }
+  return items.length ? { items } : null
+}
+
 // ------------------------------------------------------- tables as plain text
 
 const PURE_TIME = /^\s*\d{1,2}[:.]\d{2}\s*(?:[ap]\.?\s?m\.?)?\s*$/i
@@ -449,19 +660,40 @@ export function analyseBlocks(blocks, { today, occupationType = 'student' }) {
   const slots = []
   const covered = new Set()
   const textParts = []
+  const gridItems = []
+  const headingItems = []
+  const tables = blocks.map((block, index) => {
+    if (block.kind !== 'table') return null
+    const rows = block.rows.filter((row) => row.some((cell) => clean(cell)))
+    const weekly = readWeeklyTable(rows)
+    if (weekly) return { rows, weekly }
+    const previous = blocks[index - 1]
+    const context = previous?.kind === 'text' ? previous.text : ''
+    return { rows, grid: readExamGrid(rows, { today, occupationType, context }) ?? readExamGrid(transpose(rows), { today, occupationType, context }) }
+  })
 
   blocks.forEach((block, index) => {
-    if (block.kind === 'table') {
-      const rows = block.rows.filter((row) => row.some((cell) => clean(cell)))
-      const found = readWeeklyTable(rows)
-      if (found) {
-        slots.push(...found.slots)
-        found.coveredDays.forEach((day) => covered.add(day))
-        return
-      }
+    const table = tables[index]
+    if (table?.weekly) {
+      slots.push(...table.weekly.slots)
+      table.weekly.coveredDays.forEach((day) => covered.add(day))
+      return
+    }
+    if (table?.grid) {
+      gridItems.push(...table.grid.items)
+      return
+    }
+    if (table) {
       const previous = blocks[index - 1]
       const context = previous?.kind === 'text' ? clean(previous.text.split('\n').filter((line) => clean(line)).at(-1)) : ''
-      textParts.push(tableToText(rows, context))
+      textParts.push(tableToText(table.rows, context))
+      return
+    }
+    // The heading of an exam grid: its date is when the sheet was issued (often with the
+    // year cut off: "14 November 20."), not something to add.
+    if (tables[index + 1]?.grid) {
+      const isIssueDate = (item) => item.date < today || item.flags.some((flag) => flag.code === 'year-assumed')
+      headingItems.push(...extractItems(block.text, { today, occupationType }).filter((item) => !isIssueDate(item)))
       return
     }
 
@@ -480,6 +712,11 @@ export function analyseBlocks(blocks, { today, occupationType = 'student' }) {
 
   const classes = groupSlots(slots)
   let items = extractItems(textParts.join('\n\n'), { today, occupationType })
+  if (gridItems.length || headingItems.length) {
+    items = [...headingItems, ...items, ...gridItems]
+      .map((item, index) => ({ ...item, key: `item-${index}` }))
+      .sort((a, b) => `${a.date} ${a.startTime ?? ''}`.localeCompare(`${b.date} ${b.startTime ?? ''}`))
+  }
   // "Revised timetable from Monday" is about the classes, not an item for next Monday.
   if (classes.length) {
     items = items.filter((item) => !(item.flags.some((flag) => flag.code === 'relative-date') && TIMETABLE_WORDS.test(item.sourceText)))

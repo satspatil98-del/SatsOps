@@ -11,7 +11,7 @@ import { readDocx } from '../lib/docx.js'
 import { layoutBlocks } from '../lib/pdfLayout.js'
 import { readWeeklyTable } from '../lib/timetableImport.js'
 import { readXlsx } from '../lib/xlsx.js'
-import { cancelRecognition, recognizeImage } from './ocrService.js'
+import { cancelRecognition, recognizeImage, recognizeTable } from './ocrService.js'
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024
 const MAX_PDF_PAGES = 20
@@ -72,7 +72,19 @@ function blocksFromRecognition({ text, words }) {
   return text.trim() ? [{ kind: 'text', text }] : []
 }
 
+/**
+ * A photo or scanned page. A ruled table is read cell by cell, so every subject
+ * stays in its own row and column; anything else is read as lines of text.
+ */
 async function readImage(file, onProgress) {
+  const table = await recognizeTable(file, { onProgress })
+  if (table && table.rows.flat().join('').replace(/\s/g, '').length >= 10) {
+    return [
+      table.before.trim() && { kind: 'text', text: table.before },
+      { kind: 'table', rows: table.rows },
+      table.after.trim() && { kind: 'text', text: table.after },
+    ].filter(Boolean)
+  }
   return blocksFromRecognition(await recognizeImage(file, { onProgress, withLayout: true }))
 }
 
@@ -146,11 +158,7 @@ async function readPdf(bytes, onProgress, signal) {
         // No text layer: a scanned page. Read it like a photo.
         const image = await renderPage(page)
         if (signal?.aborted) throw abortError()
-        const recognised = await recognizeImage(image, {
-          withLayout: true,
-          onProgress: (update) => onProgress?.({ stage: update.stage, progress: share(update.progress) }),
-        })
-        blocks.push(...blocksFromRecognition(recognised))
+        blocks.push(...(await readImage(image, (update) => onProgress?.({ stage: update.stage, progress: share(update.progress) }))))
       }
       page.cleanup()
       onProgress?.({ stage: 'reading', progress: share(1) })
