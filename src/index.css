@@ -274,6 +274,45 @@
     background-size: 260px 220px;
   }
 
+  /* Aurora: three soft lights in the period's colours that drift slowly (only when motion is welcome). */
+  .sky-light {
+    position: absolute;
+    width: min(75vw, 960px);
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, var(--light), transparent);
+  }
+  .sky-light-1 {
+    --light: var(--sky-1);
+    left: -20%;
+    top: -60%;
+  }
+  .sky-light-2 {
+    --light: var(--sky-2);
+    right: -18%;
+    top: -55%;
+  }
+  .sky-light-3 {
+    --light: var(--sky-3);
+    left: 25%;
+    top: -40%;
+    width: min(60vw, 760px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sky-light {
+      will-change: transform;
+    }
+    .sky-light-1 {
+      animation: sky-drift-1 26s ease-in-out infinite alternate;
+    }
+    .sky-light-2 {
+      animation: sky-drift-2 32s ease-in-out infinite alternate;
+    }
+    .sky-light-3 {
+      animation: sky-drift-3 22s ease-in-out infinite alternate;
+    }
+  }
+
   .dark .sky {
     --sky-grain-opacity: 0.09;
   }
@@ -300,5 +339,192 @@
     --sky-2: rgb(124 58 237 / 0.26);
     --sky-3: rgb(37 99 235 / 0.22);
     --sky-star: rgb(255 255 255 / 0.55);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Dashboard sky scene (features/dashboard/components/SkyScene.jsx): a small
+ * landscape behind the Today card's greeting. Sky colours per period, the sun
+ * or moon placed by lib/sky.js, clouds by day, stars by night, and three hills;
+ * the nearest is the card's surface colour, so the scene melts into the card.
+ * Dusk and night always use the dark text tokens (TodayHero adds `.dark`).
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .scene {
+    container-type: inline-size;
+    background: linear-gradient(to bottom, var(--scene-sky-1) 0%, var(--scene-sky-2) 52%, var(--scene-sky-3) 100%);
+  }
+
+  .scene-sun,
+  .scene-moon {
+    position: absolute;
+    translate: -50% -50%;
+    border-radius: 9999px;
+  }
+  .scene-sun {
+    width: 72px;
+    height: 72px;
+    background: radial-gradient(circle, var(--scene-sun-core) 0 34%, var(--scene-sun-glow) 48%, transparent 70%);
+    box-shadow: 0 0 120px 40px var(--scene-sun-haze);
+  }
+  .scene-moon {
+    width: 30px;
+    height: 30px;
+    box-shadow:
+      inset -7px 3px 0 0 rgb(238 242 255),
+      0 0 40px 6px rgb(199 210 254 / 0.25);
+  }
+
+  .scene-stars {
+    position: absolute;
+    inset: 0 0 30% 0;
+    background-image:
+      radial-gradient(1px 1px at 8% 22%, rgb(255 255 255 / 0.7), transparent),
+      radial-gradient(1px 1px at 23% 64%, rgb(255 255 255 / 0.5), transparent),
+      radial-gradient(1px 1px at 41% 30%, rgb(255 255 255 / 0.6), transparent),
+      radial-gradient(1px 1px at 52% 72%, rgb(255 255 255 / 0.4), transparent),
+      radial-gradient(1px 1px at 67% 18%, rgb(255 255 255 / 0.6), transparent),
+      radial-gradient(1px 1px at 83% 52%, rgb(255 255 255 / 0.5), transparent),
+      radial-gradient(1px 1px at 95% 34%, rgb(255 255 255 / 0.6), transparent);
+    background-size: 220px 140px;
+  }
+  .scene-star {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 9999px;
+    background: white;
+    box-shadow: 0 0 6px 1px rgb(255 255 255 / 0.7);
+  }
+
+  .scene-cloud {
+    position: absolute;
+    left: var(--cloud-x);
+    fill: var(--scene-cloud);
+    filter: drop-shadow(0 6px 10px rgb(15 23 42 / 0.06));
+  }
+
+  .scene-hills {
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    width: 100%;
+    height: clamp(76px, 11cqw, 128px);
+  }
+  .scene-hill-far {
+    fill: var(--scene-hill-far);
+  }
+  .scene-hill-mid {
+    fill: var(--scene-hill-mid);
+  }
+  /* --app-surface (not --color-surface) so it follows the card's own theme after sunset. */
+  .scene-hill-near {
+    fill: var(--app-surface);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene-cloud {
+      left: 0;
+      animation: scene-cloud-drift var(--cloud-speed) linear var(--cloud-delay) infinite;
+    }
+    .scene-star {
+      animation: scene-twinkle 3.2s ease-in-out infinite;
+    }
+  }
+
+  /* Sunrise: lavender into rose and peach, a warm low sun. */
+  .scene[data-period='dawn'] {
+    --scene-sky-1: #dbe4ff;
+    --scene-sky-2: #fbdde9;
+    --scene-sky-3: #fed7aa;
+    --scene-sun-core: #fff7ed;
+    --scene-sun-glow: #fdba74;
+    --scene-sun-haze: rgb(253 186 116 / 0.35);
+    --scene-cloud: rgb(255 255 255 / 0.85);
+    --scene-hill-far: #e4cfe0;
+    --scene-hill-mid: #d6bccf;
+  }
+  /* Daytime: clear blue fading to a pale horizon, white clouds, green-grey hills. */
+  .scene[data-period='day'] {
+    --scene-sky-1: #bfe3fd;
+    --scene-sky-2: #dff1fe;
+    --scene-sky-3: #f0f9ff;
+    --scene-sun-core: #fffdf5;
+    --scene-sun-glow: #fde68a;
+    --scene-sun-haze: rgb(253 230 138 / 0.4);
+    --scene-cloud: rgb(255 255 255 / 0.95);
+    --scene-hill-far: #cddfe9;
+    --scene-hill-mid: #b9d3c6;
+  }
+  /* Sunset: indigo into violet, magenta and a burning horizon. */
+  .scene[data-period='dusk'] {
+    --scene-sky-1: #1e1b4b;
+    --scene-sky-2: #5b21b6;
+    --scene-sky-3: #f472b6;
+    --scene-sun-core: #fff1e6;
+    --scene-sun-glow: #fb923c;
+    --scene-sun-haze: rgb(249 115 22 / 0.4);
+    --scene-cloud: rgb(253 186 116 / 0.28);
+    --scene-hill-far: #6b2a7a;
+    --scene-hill-mid: #3f1a5c;
+  }
+  /* Night: deep navy, a crescent moon, stars, dark hills. */
+  .scene[data-period='night'] {
+    --scene-sky-1: #070b1f;
+    --scene-sky-2: #141b3d;
+    --scene-sky-3: #2a2f6b;
+    --scene-hill-far: #232a57;
+    --scene-hill-mid: #171c3e;
+  }
+  /* Dark theme: dawn and daytime turn deeper so the card still sits well in a dark app. */
+  .dark .scene[data-period='dawn'] {
+    --scene-sky-1: #1e1b4b;
+    --scene-sky-2: #6d2860;
+    --scene-sky-3: #c2410c;
+    --scene-sun-haze: rgb(251 146 60 / 0.3);
+    --scene-cloud: rgb(254 215 170 / 0.35);
+    --scene-hill-far: #4a2550;
+    --scene-hill-mid: #2e1a3d;
+  }
+  .dark .scene[data-period='day'] {
+    --scene-sky-1: #0b2a4a;
+    --scene-sky-2: #0e4a72;
+    --scene-sky-3: #1d6f8f;
+    --scene-sun-glow: #fcd34d;
+    --scene-sun-haze: rgb(252 211 77 / 0.22);
+    --scene-cloud: rgb(255 255 255 / 0.22);
+    --scene-hill-far: #164a5c;
+    --scene-hill-mid: #11384a;
+  }
+}
+
+@keyframes scene-cloud-drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100cqw);
+  }
+}
+@keyframes scene-twinkle {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes sky-drift-1 {
+  to {
+    transform: translate(16%, 12%) scale(1.15);
+  }
+}
+@keyframes sky-drift-2 {
+  to {
+    transform: translate(-14%, 16%) scale(1.1);
+  }
+}
+@keyframes sky-drift-3 {
+  to {
+    transform: translate(-10%, -8%) scale(1.2);
   }
 }

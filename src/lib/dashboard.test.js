@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildDayPlan, getTodayProgress, getWeekSummary, minutesUntil } from './dashboard.js'
 import { buildDayTimeline } from './schedule.js'
-import { getSkyPeriod } from './sky.js'
+import { getCelestialPosition, getSkyPeriod } from './sky.js'
 
 const TODAY = '2026-12-11' // a Friday
 
@@ -194,5 +194,22 @@ describe('getSkyPeriod', () => {
     [at(23, 30), 'night'],
   ])('%s is %s', (date, period) => {
     expect(getSkyPeriod(date)).toBe(period)
+  })
+})
+
+describe('getCelestialPosition', () => {
+  const at = (hours, minutes = 0) => getCelestialPosition(new Date(2026, 11, 11, hours, minutes))
+
+  it('puts the sun low on the left at sunrise, highest at midday and low on the right at sunset', () => {
+    expect(at(6)).toEqual({ body: 'sun', x: 30, y: 76 })
+    expect(at(12, 15)).toEqual({ body: 'sun', x: 62, y: 16 })
+    expect(at(18, 29).body).toBe('sun')
+    expect(at(18, 29).x).toBeGreaterThan(93)
+  })
+
+  it('shows the moon from sunset to sunrise, highest around half past midnight', () => {
+    expect(at(18, 30)).toEqual({ body: 'moon', x: 30, y: 76 })
+    expect(at(0, 15)).toEqual({ body: 'moon', x: 62, y: 16 })
+    expect(at(5, 59).body).toBe('moon')
   })
 })

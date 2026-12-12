@@ -12,7 +12,11 @@ export function SkyBackdrop({ className }) {
     <div
       aria-hidden="true"
       data-period={getSkyPeriod(now)}
-      className={cn('sky pointer-events-none fixed inset-x-0 top-0 h-[min(560px,80vh)]', className)}
-    />
+      className={cn('sky pointer-events-none fixed inset-x-0 top-0 h-[min(720px,90vh)] overflow-hidden', className)}
+    >
+      <span className="sky-light sky-light-1" />
+      <span className="sky-light sky-light-2" />
+      <span className="sky-light sky-light-3" />
+    </div>
   )
 }

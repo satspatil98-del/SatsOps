@@ -7,7 +7,8 @@ const RINGS = [
 
 /**
  * Two concentric rings for today: tasks outside, habits inside, with the
- * overall percentage in the middle. `size` is the outer diameter in px.
+ * overall percentage in the middle. `size` is the outer diameter in px; the
+ * rings scale with it, so a parent can shrink them by setting `--rings-size`.
  */
 export function ActivityRings({ progress, size = 128, stroke = 11, gap = 4, className }) {
   const { tasksDone, tasksTotal, habitsDone, habitsTotal, value } = progress
@@ -19,8 +20,13 @@ export function ActivityRings({ progress, size = 128, stroke = 11, gap = 4, clas
   const label = `Today ${percent}% done: ${tasksDone} of ${tasksTotal} tasks and ${habitsDone} of ${habitsTotal} habits`
 
   return (
-    <div role="img" aria-label={label} className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" aria-hidden="true">
+    <div
+      role="img"
+      aria-label={label}
+      className={cn('relative grid size-[var(--rings-size,var(--rings-default))] shrink-0 place-items-center', className)}
+      style={{ '--rings-default': `${size}px` }}
+    >
+      <svg width="100%" height="100%" viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" aria-hidden="true">
         {RINGS.map((ring, index) => {
           const radius = size / 2 - stroke / 2 - index * (stroke + gap)
           const circumference = 2 * Math.PI * radius
