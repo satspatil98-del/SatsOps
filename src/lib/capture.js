@@ -504,12 +504,15 @@ export function extractItems(rawText, { today, occupationType = 'student' }) {
     if (location && locationMatch >= 0) titleSource = mask(titleSource, locationMatch, location.length)
     titleSource = titleSource.replace(/\b(?:date|time|venue|location|place|day)\s*[:-]/gi, ' ').replace(/\bat\s+$/i, '')
 
-    const contextText = `${segment.header} ${segment.text}`
+    // "Exam Hall A" is a place, not a sign that the item is an exam.
+    const placeAt = location ? segment.text.toLowerCase().indexOf(location.toLowerCase()) : -1
+    const textWithoutPlace = placeAt >= 0 ? mask(segment.text, placeAt, location.length) : segment.text
+    const contextText = `${segment.header} ${textWithoutPlace}`
     const type = detectType(contextText)
     const onlyItem = segments.filter((candidate) => findExplicitDates(candidate.text, referenceKey).length || findRelativeDates(candidate.text, referenceKey).length).length === 1
     const title = buildTitle({
       type,
-      segmentText: segment.text,
+      segmentText: textWithoutPlace,
       maskedText: tidy(titleSource),
       subject: onlyItem ? subject : '',
       header: segment.header,
