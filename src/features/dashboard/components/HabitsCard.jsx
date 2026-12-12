@@ -1,6 +1,7 @@
 import { BookOpen, Brain, Check, Dumbbell, Flame, MoonStar, Repeat } from 'lucide-react'
 import { Card, CardHeader } from '../../../components/ui/Card.jsx'
 import { CardLink } from '../../../components/ui/CardLink.jsx'
+import { EmptyState } from '../../../components/ui/EmptyState.jsx'
 import { cn } from '../../../lib/cn.js'
 import { formatWeekdayInitial, formatWeekdayShort, lastNDays } from '../../../lib/dates.js'
 import { HABIT_CHECK_IN_XP, STREAK_BONUSES } from '../../../lib/gamification.js'
@@ -100,14 +101,23 @@ export function HabitsCard({ className }) {
         icon={Repeat}
         title="Habits"
         titleId="habits-title"
-        meta={`${habitsDoneToday} of ${habits.length} today`}
+        meta={habits.length > 0 ? `${habitsDoneToday} of ${habits.length} today` : undefined}
         action={<CardLink to="/habits">Habit tracker</CardLink>}
       />
-      <ul className="grid grid-cols-1 gap-3 px-5 pb-5 sm:grid-cols-2">
-        {habits.map((habit) => (
-          <HabitRow key={habit.id} habit={habit} today={today} days={days} onToggle={toggleHabitCheckIn} />
-        ))}
-      </ul>
+      {habits.length > 0 ? (
+        <ul className="grid grid-cols-1 gap-3 px-5 pb-5 sm:grid-cols-2">
+          {habits.map((habit) => (
+            <HabitRow key={habit.id} habit={habit} today={today} days={days} onToggle={toggleHabitCheckIn} />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={Repeat}
+          title="No habits yet"
+          description="Daily habits with streaks and XP arrive with the Habit Tracker in Phase 4."
+          className="pt-2 pb-8"
+        />
+      )}
     </Card>
   )
 }

@@ -1,6 +1,7 @@
 import { Briefcase, HeartPulse, Sparkles, Target } from 'lucide-react'
 import { Card, CardHeader } from '../../../components/ui/Card.jsx'
 import { CardLink } from '../../../components/ui/CardLink.jsx'
+import { EmptyState } from '../../../components/ui/EmptyState.jsx'
 import { ProgressBar } from '../../../components/ui/ProgressBar.jsx'
 import { cn } from '../../../lib/cn.js'
 import { diffInDays, formatShortDate } from '../../../lib/dates.js'
@@ -54,14 +55,23 @@ export function GoalsCard({ className }) {
         icon={Target}
         title="Goals"
         titleId="goals-title"
-        meta={`${goals.length} active`}
+        meta={goals.length > 0 ? `${goals.length} active` : undefined}
         action={<CardLink to="/goals">All goals</CardLink>}
       />
-      <ul className="divide-y divide-line px-5 pb-4">
-        {goals.map((goal) => (
-          <GoalRow key={goal.id} goal={goal} today={today} />
-        ))}
-      </ul>
+      {goals.length > 0 ? (
+        <ul className="divide-y divide-line px-5 pb-4">
+          {goals.map((goal) => (
+            <GoalRow key={goal.id} goal={goal} today={today} />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={Target}
+          title="No goals yet"
+          description="Goals with milestones and linked tasks arrive in Phase 4."
+          className="pt-2 pb-8"
+        />
+      )}
     </Card>
   )
 }

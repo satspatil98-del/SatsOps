@@ -1,5 +1,6 @@
 import { NAV_ITEMS, NAV_SECTIONS } from '../../config/navigation.js'
 import { cn } from '../../lib/cn.js'
+import { FeedbackButton } from '../feedback/FeedbackButton.jsx'
 import { BrandMark } from './BrandMark.jsx'
 import { NavItemLink } from './NavItemLink.jsx'
 import { SidebarUserCard } from './SidebarUserCard.jsx'
@@ -41,6 +42,7 @@ export function Sidebar({ isRail = false, onNavigate, headerAction, className })
       </nav>
 
       <div className={cn('shrink-0 space-y-2 border-t border-line p-3', isRail && 'flex flex-col items-center space-y-1')}>
+        <FeedbackButton isRail={isRail} />
         <div className={cn('flex items-center', isRail ? 'flex-col gap-1' : 'gap-1')}>
           <ul className={cn(isRail ? 'flex flex-col items-center' : 'flex-1')}>
             {systemItems.map((item) => (

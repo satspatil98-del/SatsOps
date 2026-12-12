@@ -2,6 +2,7 @@ import { useContext, useMemo } from 'react'
 import { useNow } from '../hooks/useNow.js'
 import { toDateKey } from '../lib/dates.js'
 import { getLevelProgress, sumXp } from '../lib/gamification.js'
+import { AccountContext } from './accountContext.js'
 import { AppActionsContext, AppStateContext } from './appDataContext.js'
 
 export function useAppState() {
@@ -15,6 +16,13 @@ export function useAppActions() {
   const actions = useContext(AppActionsContext)
   if (!actions) throw new Error('useAppActions must be used inside <AppDataProvider>.')
   return actions
+}
+
+/** Sign-in state ('disabled' | 'loading' | 'signed-out' | 'signed-in'), the account and account actions. See AccountProvider. */
+export function useAccount() {
+  const account = useContext(AccountContext)
+  if (!account) throw new Error('useAccount must be used inside <AccountProvider>.')
+  return account
 }
 
 export const useProfile = () => useAppState().profile

@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { SCHEMA_VERSION } from '../data/seed.js'
-import { migrate } from './appDataService.js'
+import { createSeedData, SCHEMA_VERSION } from '../data/seed.js'
+import {
+  clearAllData,
+  createAccountData,
+  hasAccountData,
+  hasLocalUserData,
+  loadAppData,
+  migrate,
+  resetToSampleData,
+} from './appDataService.js'
+import { selectStorageAccount, storageKeyFor, STORAGE_KEY, THEME_HINT_KEY } from './storage.js'
+
+const details = { name: 'Priya Sharma', occupationType: 'professional', occupationLabel: 'Analyst', dayStart: '06:30', dayEnd: '22:00' }
+const stored = (key) => JSON.parse(window.localStorage.getItem(key))
 
 describe('migrate', () => {
   it('upgrades v1 data by adding an empty events list', () => {
@@ -61,3 +73,76 @@ describe('loadAppData', () => {
     expect(JSON.parse(window.localStorage.getItem('satsops:v1')).schemaVersion).toBe(SCHEMA_VERSION)
   })
 })
+
+describe('accounts on this device', () => {
+  it('keeps each account’s planner under its own key', async () => {
+    expect(storageKeyFor(null)).toBe(STORAGE_KEY)
+    expect(storageKeyFor('abc')).toBe(`${STORAGE_KEY}:abc`)
+    expect(await hasAccountData('abc')).toBe(false)
+
+    await createAccountData('abc', { start: 'fresh', details })
+    expect(await hasAccountData('abc')).toBe(true)
+    expect(await hasAccountData('xyz')).toBe(false)
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('starts fresh with an empty planner and the chosen details and theme', async () => {
+    window.localStorage.setItem(THEME_HINT_KEY, 'dark')
+    const data = await createAccountData('abc', { start: 'fresh', details })
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION)
+    for (const collection of ['tasks', 'fixedEvents', 'events', 'habits', 'goals', 'xpEvents', 'userAchievements']) {
+      expect(data[collection]).toEqual([])
+    }
+    expect(data.profile).toMatchObject({ ...details, theme: 'dark' })
+    expect(stored(storageKeyFor('abc'))).toEqual(data)
+  })
+
+  it('starts with the sample week under the person’s own name', async () => {
+    const data = await createAccountData('abc', { start: 'sample', details })
+    expect(data.tasks.length).toBeGreaterThan(0)
+    expect(data.profile.name).toBe('Priya Sharma')
+  })
+
+  it('can keep the planner already on this device, upgrading it and freeing the old key', async () => {
+    const old = { ...createSeedData(), schemaVersion: 2 }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(old))
+    expect(await hasLocalUserData()).toBe(true)
+
+    const data = await createAccountData('abc', { start: 'device', details })
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION)
+    expect(data.tasks).toHaveLength(old.tasks.length)
+    expect(data.profile.name).toBe('Priya Sharma')
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(await hasLocalUserData()).toBe(false)
+  })
+
+  it('refuses to keep device data it cannot read', async () => {
+    await expect(createAccountData('abc', { start: 'device', details })).rejects.toThrow(/couldn’t be read/)
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION + 1 }))
+    await expect(createAccountData('abc', { start: 'device', details })).rejects.toThrow(/couldn’t be read/)
+    expect(window.localStorage.getItem(STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('reads, resets and clears the selected account only, keeping its profile', async () => {
+    await createAccountData('abc', { start: 'fresh', details })
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(createSeedData()))
+    selectStorageAccount('abc')
+
+    expect((await loadAppData()).profile.name).toBe('Priya Sharma')
+
+    const sample = await resetToSampleData()
+    expect(sample.tasks.length).toBeGreaterThan(0)
+    expect(sample.profile).toMatchObject(details)
+
+    const cleared = await clearAllData()
+    expect(cleared.tasks).toEqual([])
+    expect(cleared.profile).toMatchObject(details)
+    expect(stored(STORAGE_KEY).profile.name).toBe('Aarav Mehta')
+  })
+
+  it('remembers the theme for the next page load', async () => {
+    await loadAppData()
+    expect(window.localStorage.getItem(THEME_HINT_KEY)).toBe('light')
+  })
+})
+

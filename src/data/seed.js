@@ -389,3 +389,35 @@ export function createSeedData(now = new Date()) {
     userAchievements,
   }
 }
+
+/**
+ * An empty planner for someone starting fresh: a profile and nothing else
+ * (no classes, tasks, habits, goals or XP).
+ */
+export function createEmptyData(now = new Date()) {
+  const nowIso = now.toISOString()
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    profile: {
+      id: LOCAL_USER_ID,
+      userId: LOCAL_USER_ID,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      name: '',
+      occupationType: 'student',
+      occupationLabel: '',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      dayStart: '07:00',
+      dayEnd: '23:00',
+      theme: 'light',
+    },
+    fixedEvents: [],
+    tasks: [],
+    scheduleBlocks: [],
+    events: [],
+    habits: [],
+    goals: [],
+    xpEvents: [],
+    userAchievements: [],
+  }
+}

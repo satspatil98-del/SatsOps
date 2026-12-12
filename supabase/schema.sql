@@ -1,0 +1,69 @@
+-- SatsOps accounts and feedback (Phase 6a).
+-- Run once in your Supabase project: SQL Editor → New query → paste → Run.
+-- Safe to run again: it only creates what is missing.
+--
+-- profiles: one row per person who signed in (name, what they do, day hours).
+-- feedback: ratings and comments sent from the app.
+-- Row-Level Security: people can read and change only their own profile, and
+-- can send feedback but never read anyone's. You (the project owner) see
+-- everything in the Table Editor.
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text,
+  name text not null check (char_length(name) between 1 and 60),
+  avatar_url text,
+  occupation_type text not null default 'student'
+    check (occupation_type in ('student', 'professional', 'freelancer', 'other')),
+  occupation_label text check (char_length(occupation_label) <= 60),
+  day_start text not null default '07:00' check (day_start ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  day_end text not null default '23:00' check (day_end ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  timezone text,
+  start_mode text check (start_mode in ('fresh', 'sample', 'device')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  last_seen_at timestamptz
+);
+
+create table if not exists public.feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  rating smallint not null check (rating between 1 and 5),
+  message text check (char_length(message) <= 2000),
+  page text check (char_length(page) <= 200),
+  device text check (device in ('phone', 'tablet', 'desktop')),
+  app_version text check (char_length(app_version) <= 40),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists feedback_created_at_idx on public.feedback (created_at desc);
+create index if not exists feedback_user_id_idx on public.feedback (user_id);
+
+alter table public.profiles enable row level security;
+alter table public.feedback enable row level security;
+
+-- Only signed-in people reach these tables through the app; anonymous visitors get nothing.
+revoke all on public.profiles, public.feedback from anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant insert on public.feedback to authenticated;
+
+drop policy if exists "Read own profile" on public.profiles;
+create policy "Read own profile" on public.profiles
+  for select to authenticated using ((select auth.uid()) = id);
+
+drop policy if exists "Create own profile" on public.profiles;
+create policy "Create own profile" on public.profiles
+  for insert to authenticated with check ((select auth.uid()) = id);
+
+drop policy if exists "Update own profile" on public.profiles;
+create policy "Update own profile" on public.profiles
+  for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+
+drop policy if exists "Send feedback" on public.feedback;
+create policy "Send feedback" on public.feedback
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+
+-- To read feedback with names (run in the SQL Editor, not from the app):
+--   select f.created_at, p.name, p.email, f.rating, f.message, f.page, f.device
+--   from public.feedback f join public.profiles p on p.id = f.user_id
+--   order by f.created_at desc;

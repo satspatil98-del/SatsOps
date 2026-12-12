@@ -1,4 +1,4 @@
-import { updateDb } from './storage.js'
+import { updateDb, writeThemeHint } from './storage.js'
 
 const EDITABLE_FIELDS = ['name', 'theme', 'dayStart', 'dayEnd']
 
@@ -9,6 +9,7 @@ export async function updateProfile(patch) {
       if (field in patch) db.profile[field] = patch[field]
     }
     db.profile.updatedAt = new Date().toISOString()
+    if ('theme' in patch) writeThemeHint(db.profile.theme)
     return { ...db.profile }
   })
 }

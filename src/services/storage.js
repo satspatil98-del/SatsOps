@@ -1,25 +1,87 @@
 /**
- * localStorage-backed repository. The ONLY module that touches browser storage.
- * In Phase 6 this is replaced by Supabase; services keep their async signatures.
+ * localStorage-backed repository. The ONLY module that touches browser storage
+ * (Supabase's own session aside). In Phase 6 this is replaced by Supabase;
+ * services keep their async signatures.
  */
+
+/** Key of the single local user's data (no accounts, and data saved before accounts existed). */
 export const STORAGE_KEY = 'satsops:v1'
 
-export function readDb() {
+/** Last theme used on this device, read by index.html before the first paint. */
+export const THEME_HINT_KEY = 'satsops:theme'
+
+/** Each signed-in account keeps its planner under its own key on this device. */
+export const storageKeyFor = (accountId) => (accountId ? `${STORAGE_KEY}:${accountId}` : STORAGE_KEY)
+
+let activeKey = STORAGE_KEY
+
+/** Point every read and write at this account's data (null = the local user). */
+export function selectStorageAccount(accountId) {
+  activeKey = storageKeyFor(accountId)
+}
+
+function readKey(key) {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(key)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
   }
 }
 
+export function readDb() {
+  return readKey(activeKey)
+}
+
 export function writeDb(db) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  window.localStorage.setItem(activeKey, JSON.stringify(db))
   return db
 }
 
 export function clearDb() {
+  window.localStorage.removeItem(activeKey)
+}
+
+/** Whether an account (or the local user, for null) has a planner on this device. */
+export function hasStoredDb(accountId) {
+  return readKey(storageKeyFor(accountId)) !== null
+}
+
+/** The planner saved on this device before accounts existed, or null. */
+export function readLocalUserDb() {
+  return readKey(STORAGE_KEY)
+}
+
+/** Remove the pre-accounts planner once an account has taken it over. */
+export function clearLocalUserDb() {
   window.localStorage.removeItem(STORAGE_KEY)
+}
+
+/** Which account's data is selected (null = the local user). */
+export const getStorageAccount = () => (activeKey === STORAGE_KEY ? null : activeKey.slice(STORAGE_KEY.length + 1))
+
+/** Save a planner for an account without selecting it. */
+export function writeAccountDb(accountId, db) {
+  window.localStorage.setItem(storageKeyFor(accountId), JSON.stringify(db))
+  return db
+}
+
+/** The theme last used on this device, or null. */
+export function readThemeHint() {
+  try {
+    return window.localStorage.getItem(THEME_HINT_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** Remember the theme for the next page load (sign-in screen included). */
+export function writeThemeHint(theme) {
+  try {
+    window.localStorage.setItem(THEME_HINT_KEY, theme)
+  } catch {
+    // Private browsing can refuse storage; the theme still applies for this visit.
+  }
 }
 
 /** Read, apply `mutate(db)` (which returns the value to resolve with), then persist. */

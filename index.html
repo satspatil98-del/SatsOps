@@ -5,13 +5,29 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="SatsOps: plan your day, build habits, reach your goals and level up." />
+    <meta name="theme-color" content="#4f46e5" />
+    <!-- Link previews (WhatsApp, Instagram, LinkedIn). %SITE_URL% is the deployed address, set by vite.config.js. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SatsOps" />
+    <meta property="og:title" content="SatsOps: plan your week, level up your days" />
+    <meta property="og:description" content="Classes, exams, tasks and habits in one calm planner. Sign in with Google to try the early preview." />
+    <meta property="og:url" content="%SITE_URL%" />
+    <meta property="og:image" content="%SITE_URL%og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SatsOps: plan your week, level up your days. A day's classes, free time and XP." />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>SatsOps</title>
     <script>
       // Apply the saved theme before first paint to avoid a light/dark flash.
       (function () {
         try {
-          var db = JSON.parse(localStorage.getItem('satsops:v1') || 'null')
-          var theme = (db && db.profile && db.profile.theme) || 'light'
+          var theme = localStorage.getItem('satsops:theme')
+          if (!theme) {
+            var db = JSON.parse(localStorage.getItem('satsops:v1') || 'null')
+            theme = db && db.profile && db.profile.theme
+          }
+          theme = theme || 'light'
           var isDark =
             theme === 'dark' ||
             (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)

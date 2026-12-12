@@ -1,5 +1,6 @@
 import { afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
+import { selectStorageAccount } from '../services/storage.js'
 
 // Media queries never match, so tests get the phone layout and the light
 // scheme. (jsdom's own matchMedia would measure a 1024px-wide window.)
@@ -28,6 +29,7 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 afterEach(() => {
   cleanup()
+  selectStorageAccount(null)
   window.localStorage.clear()
   document.documentElement.classList.remove('dark')
 })

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
-import { CalendarPlus, CircleCheck, Crown, FileText, Flame, RotateCcw, ScanText, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { CalendarPlus, CircleCheck, Crown, Eraser, FileText, Flame, RotateCcw, ScanText, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
 import { buildRevisionDates } from '../lib/capture.js'
 import { addDays, diffInDays, formatTime } from '../lib/dates.js'
@@ -13,7 +13,7 @@ import {
 } from '../lib/gamification.js'
 import { getCurrentStreak } from '../lib/streaks.js'
 import { isTaskDone } from '../lib/tasks.js'
-import { loadAppData, resetToSampleData } from '../services/appDataService.js'
+import { clearAllData, loadAppData, resetToSampleData } from '../services/appDataService.js'
 import { setHabitCheckIn } from '../services/habitsService.js'
 import { updateProfile } from '../services/profileService.js'
 import { createTask, deleteTask as deleteTaskRecord, setTaskCompleted, updateTask as updateTaskRecord } from '../services/tasksService.js'
@@ -450,6 +450,16 @@ export function AppDataProvider({ children }) {
     [notify, runExclusive],
   )
 
+  const startFresh = useCallback(
+    () =>
+      runExclusive('data:reset', async () => {
+        const data = await clearAllData()
+        dispatch({ type: 'data/loaded', data })
+        notify({ title: 'Your planner is empty', description: 'Add your classes, exams and tasks to begin.', icon: Eraser })
+      }),
+    [notify, runExclusive],
+  )
+
   const actions = useMemo(
     () => ({
       toggleTask,
@@ -466,6 +476,7 @@ export function AppDataProvider({ children }) {
       importReviewedItems,
       setTheme,
       resetSampleData,
+      startFresh,
     }),
     [
       toggleTask,
@@ -482,6 +493,7 @@ export function AppDataProvider({ children }) {
       importReviewedItems,
       setTheme,
       resetSampleData,
+      startFresh,
     ],
   )
 

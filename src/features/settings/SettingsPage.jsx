@@ -1,25 +1,34 @@
 import { useState } from 'react'
-import { Database, Monitor, Moon, Palette, RotateCcw, Sun, UserRound } from 'lucide-react'
+import {
+  CircleUserRound,
+  Database,
+  Eraser,
+  LogOut,
+  MessageSquareText,
+  Monitor,
+  Moon,
+  Palette,
+  RotateCcw,
+  Sun,
+  UserRound,
+} from 'lucide-react'
+import { useLocation } from 'react-router'
+import { FeedbackDialog } from '../../components/feedback/FeedbackDialog.jsx'
 import { PageHeader } from '../../components/layout/PageHeader.jsx'
+import { Avatar } from '../../components/ui/Avatar.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Card, CardHeader } from '../../components/ui/Card.jsx'
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
+import { OCCUPATION_LABELS } from '../../lib/account.js'
 import { formatTime } from '../../lib/dates.js'
-import { useAppActions, useProfile } from '../../state/hooks.js'
+import { useAccount, useAppActions, useProfile } from '../../state/hooks.js'
 
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'system', label: 'System', icon: Monitor },
 ]
-
-const OCCUPATION_LABELS = {
-  student: 'Student',
-  professional: 'Working professional',
-  freelancer: 'Freelancer',
-  other: 'Other',
-}
 
 function SettingRow({ label, description, children }) {
   return (
@@ -33,50 +42,79 @@ function SettingRow({ label, description, children }) {
   )
 }
 
-function ResetDataRow() {
-  const { resetSampleData } = useAppActions()
+/** A setting that replaces data: the first click asks, the second does it. */
+function ConfirmActionRow({ label, description, warning, buttonLabel, confirmLabel, icon, onConfirm }) {
   const [isConfirming, setIsConfirming] = useState(false)
 
   const handleConfirm = async () => {
-    await resetSampleData()
+    await onConfirm()
     setIsConfirming(false)
   }
 
   return (
-    <SettingRow
-      label="Reset sample data"
-      description={
-        isConfirming
-          ? 'This replaces all tasks, habits, goals and XP with the original sample data. Your theme is kept.'
-          : 'Restore the original demo tasks, habits, goals and XP.'
-      }
-    >
+    <SettingRow label={label} description={isConfirming ? warning : description}>
       {isConfirming ? (
         <div className="flex gap-2">
           <Button size="sm" variant="ghost" onClick={() => setIsConfirming(false)}>
             Cancel
           </Button>
-          <Button size="sm" variant="danger" icon={RotateCcw} onClick={handleConfirm}>
-            Reset data
+          <Button size="sm" variant="danger" icon={icon} onClick={handleConfirm}>
+            {confirmLabel}
           </Button>
         </div>
       ) : (
-        <Button size="sm" icon={RotateCcw} onClick={() => setIsConfirming(true)}>
-          Reset…
+        <Button size="sm" icon={icon} onClick={() => setIsConfirming(true)}>
+          {buttonLabel}
         </Button>
       )}
     </SettingRow>
   )
 }
 
+/** Who is signed in, Sign out, and Send feedback (only when accounts are on). */
+function AccountCard() {
+  const { status, account, signOut } = useAccount()
+  const { pathname } = useLocation()
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false)
+
+  if (status !== 'signed-in') return null
+
+  return (
+    <Card aria-labelledby="account-title">
+      <CardHeader icon={CircleUserRound} title="Account" titleId="account-title" />
+      <div className="divide-y divide-line border-t border-line">
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar name={account.name || account.email} className="size-9 text-[13px]" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-ink">{account.name || 'Google account'}</p>
+              <p className="truncate text-[13px] text-ink-muted">{account.email}</p>
+            </div>
+          </div>
+          <Button size="sm" icon={LogOut} onClick={signOut} className="self-start sm:self-auto">
+            Sign out
+          </Button>
+        </div>
+        <SettingRow label="Feedback" description="Tell us what works, what doesn’t and what you’d like next.">
+          <Button size="sm" icon={MessageSquareText} onClick={() => setIsFeedbackOpen(true)}>
+            Send feedback
+          </Button>
+        </SettingRow>
+      </div>
+      <FeedbackDialog isOpen={isFeedbackOpen} onClose={() => setIsFeedbackOpen(false)} page={pathname} />
+    </Card>
+  )
+}
+
 export function SettingsPage() {
   usePageTitle('Settings')
   const profile = useProfile()
-  const { setTheme } = useAppActions()
+  const { setTheme, resetSampleData, startFresh } = useAppActions()
+  const isSignedIn = useAccount().status === 'signed-in'
 
   const profileRows = [
     ['Name', profile.name],
-    ['Occupation', `${OCCUPATION_LABELS[profile.occupationType]} · ${profile.occupationLabel}`],
+    ['Occupation', [OCCUPATION_LABELS[profile.occupationType], profile.occupationLabel].filter(Boolean).join(' · ')],
     ['Day window', `${formatTime(profile.dayStart)} – ${formatTime(profile.dayEnd)}`],
     ['Time zone', profile.timezone],
   ]
@@ -84,6 +122,8 @@ export function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader title="Settings" description="Appearance, profile and data for this device." />
+
+      <AccountCard />
 
       <Card aria-labelledby="appearance-title">
         <CardHeader icon={Palette} title="Appearance" titleId="appearance-title" />
@@ -105,17 +145,47 @@ export function SettingsPage() {
           ))}
         </dl>
         <p className="border-t border-line px-5 py-3 text-[12.5px] text-ink-subtle">
-          Profile editing and occupation-based setup arrive with user accounts in Phase 6.
+          {isSignedIn
+            ? 'Profile editing arrives in Phase 6.'
+            : 'Profile editing and occupation-based setup arrive with user accounts in Phase 6.'}
         </p>
       </Card>
 
       <Card aria-labelledby="data-title">
         <CardHeader icon={Database} title="Data" titleId="data-title" />
         <div className="divide-y divide-line border-t border-line">
-          <SettingRow label="Storage" description="Your data is saved in this browser only. Cloud sync arrives in Phase 6.">
+          <SettingRow
+            label="Storage"
+            description={
+              isSignedIn
+                ? 'Your planner is saved in this browser, separately for each account. Cloud sync arrives in Phase 6.'
+                : 'Your data is saved in this browser only. Cloud sync arrives in Phase 6.'
+            }
+          >
             <span className="text-[13px] font-medium text-ink-muted">This device</span>
           </SettingRow>
-          <ResetDataRow />
+          <ConfirmActionRow
+            label="Reset sample data"
+            description="Restore the original demo tasks, habits, goals and XP."
+            warning={`This replaces all tasks, habits, goals and XP with the original sample data. Your ${
+              isSignedIn ? 'profile and theme are' : 'theme is'
+            } kept.`}
+            buttonLabel="Reset…"
+            confirmLabel="Reset data"
+            icon={RotateCcw}
+            onConfirm={resetSampleData}
+          />
+          {isSignedIn && (
+            <ConfirmActionRow
+              label="Clear everything"
+              description="Start with an empty planner and add your own classes, exams and tasks."
+              warning="This removes every class, exam, task, habit, goal and all XP. Your profile and theme are kept."
+              buttonLabel="Clear…"
+              confirmLabel="Clear everything"
+              icon={Eraser}
+              onConfirm={startFresh}
+            />
+          )}
         </div>
       </Card>
     </div>

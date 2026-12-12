@@ -110,6 +110,14 @@ describe('settings', () => {
     await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(false))
   })
 
+  it('shows no account, feedback or clear controls when sign-in is off', async () => {
+    renderApp('/settings')
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+    expect(screen.queryByRole('region', { name: 'Account' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send feedback' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear…' })).toBeNull()
+  })
+
   it('resets sample data after confirmation', async () => {
     await renderDashboard()
     fireEvent.click(screen.getByRole('checkbox', { name: /Mark “Call home” as done/ }))
