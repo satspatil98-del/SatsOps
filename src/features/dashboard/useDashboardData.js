@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useNow } from '../../hooks/useNow.js'
+import { getTodayProgress } from '../../lib/dashboard.js'
 import { minutesSinceMidnight, toDateKey } from '../../lib/dates.js'
 import { buildDayTimeline } from '../../lib/schedule.js'
 import { getTaskStats, getTasksForToday } from '../../lib/tasks.js'
@@ -25,7 +26,7 @@ export function useDashboardData() {
       todayTasks,
       taskStats: getTaskStats(todayTasks),
       timeline,
-      habitsDoneToday: habits.filter((habit) => habit.log.includes(today)).length,
+      progress: getTodayProgress({ tasks, habits, today }),
     }
   }, [now, today, tasks, habits, fixedEvents, events, scheduleBlocks])
 }

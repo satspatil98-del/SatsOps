@@ -3,7 +3,7 @@ import { cn } from '../../../lib/cn.js'
 import { describeMarkers, formatDayLabel, formatRangeLabel, getMonthGrid } from '../../../lib/calendar.js'
 import { parseDateKey } from '../../../lib/dates.js'
 import { WEEK_DAYS } from '../../../lib/timetable.js'
-import { EVENT_STYLES, MARKER_DOTS } from './calendarStyles.js'
+import { EVENT_STYLES, MARKER_DOTS } from '../../../components/timetable/calendarStyles.js'
 import { MarkerDots } from './MarkerDots.jsx'
 
 const MAX_CHIPS = 2

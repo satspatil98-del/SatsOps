@@ -1,5 +1,5 @@
 import { cn } from '../../../lib/cn.js'
-import { MARKER_DOTS } from './calendarStyles.js'
+import { MARKER_DOTS } from '../../../components/timetable/calendarStyles.js'
 
 /** Up to four dots: classes, exams, other events and open tasks due. */
 export function MarkerDots({ markers, isInverted = false, className }) {

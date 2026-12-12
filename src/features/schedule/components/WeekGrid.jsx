@@ -4,7 +4,7 @@ import { cn } from '../../../lib/cn.js'
 import { describeTimelineItem, formatDayLabel, formatHourLabel, getHourRange, getWeekDates, layoutLanes } from '../../../lib/calendar.js'
 import { formatTime, formatWeekdayShort, parseDateKey, timeToMinutes } from '../../../lib/dates.js'
 import { getTimelineStatus } from '../../../lib/schedule.js'
-import { getEventBlockStyle, getItemBlockStyle } from './calendarStyles.js'
+import { getEventBlockStyle, getItemBlockStyle } from '../../../components/timetable/calendarStyles.js'
 
 const HOUR_HEIGHT = 48
 const COLUMNS = 'grid grid-cols-[52px_repeat(7,minmax(0,1fr))]'

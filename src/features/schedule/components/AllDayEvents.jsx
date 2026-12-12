@@ -1,6 +1,6 @@
 import { CalendarDays, GraduationCap } from 'lucide-react'
 import { cn } from '../../../lib/cn.js'
-import { getEventBlockStyle } from './calendarStyles.js'
+import { getEventBlockStyle } from '../../../components/timetable/calendarStyles.js'
 
 /** All-day exams and events as tappable chips. */
 export function AllDayEvents({ events, onOpen, className }) {

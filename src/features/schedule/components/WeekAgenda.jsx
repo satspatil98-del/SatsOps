@@ -6,7 +6,7 @@ import { describeTimelineItem, formatDayLabel, formatDaySummary, getWeekDates } 
 import { formatTime } from '../../../lib/dates.js'
 import { AllDayEvents } from './AllDayEvents.jsx'
 import { DateBadge } from './DateBadge.jsx'
-import { getItemBlockStyle } from './calendarStyles.js'
+import { getItemBlockStyle } from '../../../components/timetable/calendarStyles.js'
 
 /** The week as a list of days, for phones. Each day header opens the day view. */
 export function WeekAgenda({ date, today, getDayPlan, onOpenItem, onOpenEvent, onOpenDay }) {

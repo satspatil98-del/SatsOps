@@ -4,7 +4,7 @@ import { Badge } from '../../../components/ui/Badge.jsx'
 import { cn } from '../../../lib/cn.js'
 import { describeTimelineItem, getItemKindLabel } from '../../../lib/calendar.js'
 import { formatDuration, formatTime, timeToMinutes } from '../../../lib/dates.js'
-import { getItemBlockStyle } from './calendarStyles.js'
+import { getItemBlockStyle } from '../../../components/timetable/calendarStyles.js'
 
 function KindIcon({ item }) {
   if (item.kind === 'task') return <ListChecks size={12} aria-hidden="true" className="shrink-0" />

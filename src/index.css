@@ -204,3 +204,101 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------------------------------------------------------------------------
+ * Sky backdrop (components/layout/SkyBackdrop.jsx): a soft glow behind the top
+ * of every page whose colours follow the real time of day (lib/sky.js). Three
+ * blurred light sources fade into the canvas, with a fine grain so it doesn't
+ * look flat. Cards stay solid on top of it, so text contrast is unchanged.
+ * ------------------------------------------------------------------------- */
+@layer components {
+  .sky {
+    --sky-1: rgb(165 180 252 / 0.4);
+    --sky-2: rgb(196 181 253 / 0.34);
+    --sky-3: rgb(125 211 252 / 0.3);
+    --sky-grain-opacity: 0.05;
+    background:
+      radial-gradient(52% 95% at 8% -12%, var(--sky-1), transparent 72%),
+      radial-gradient(46% 85% at 92% -8%, var(--sky-2), transparent 70%),
+      radial-gradient(70% 75% at 52% -30%, var(--sky-3), transparent 76%);
+    mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+    transition: opacity 600ms ease-out;
+  }
+
+  .sky::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: var(--sky-grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Sunrise: peach and rose over a pale indigo. */
+  .sky[data-period='dawn'] {
+    --sky-1: rgb(253 186 116 / 0.58);
+    --sky-2: rgb(249 168 212 / 0.5);
+    --sky-3: rgb(199 210 254 / 0.62);
+  }
+  /* Midday: clear blue, indigo and a hint of teal. */
+  .sky[data-period='day'] {
+    --sky-1: rgb(125 211 252 / 0.56);
+    --sky-2: rgb(165 180 252 / 0.56);
+    --sky-3: rgb(153 246 228 / 0.42);
+  }
+  /* Evening: violet and rose with a last warm edge. */
+  .sky[data-period='dusk'] {
+    --sky-1: rgb(196 181 253 / 0.62);
+    --sky-2: rgb(253 164 175 / 0.54);
+    --sky-3: rgb(253 186 116 / 0.4);
+  }
+  /* Night: deep indigo and violet. */
+  .sky[data-period='night'] {
+    --sky-1: rgb(129 140 248 / 0.5);
+    --sky-2: rgb(167 139 250 / 0.44);
+    --sky-3: rgb(148 163 184 / 0.42);
+    --sky-star: rgb(79 70 229 / 0.4);
+  }
+  /* A few faint stars at night, tiled and fading out with the rest of the sky. */
+  .sky[data-period='night']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 12% 18%, var(--sky-star), transparent),
+      radial-gradient(1px 1px at 34% 62%, var(--sky-star), transparent),
+      radial-gradient(1.5px 1.5px at 57% 24%, var(--sky-star), transparent),
+      radial-gradient(1px 1px at 76% 71%, var(--sky-star), transparent),
+      radial-gradient(1px 1px at 88% 12%, var(--sky-star), transparent),
+      radial-gradient(1.5px 1.5px at 22% 86%, var(--sky-star), transparent),
+      radial-gradient(1px 1px at 66% 46%, var(--sky-star), transparent);
+    background-size: 260px 220px;
+  }
+
+  .dark .sky {
+    --sky-grain-opacity: 0.09;
+  }
+  .dark .sky::after {
+    filter: invert(1);
+  }
+  .dark .sky[data-period='dawn'] {
+    --sky-1: rgb(251 146 60 / 0.26);
+    --sky-2: rgb(236 72 153 / 0.22);
+    --sky-3: rgb(99 102 241 / 0.28);
+  }
+  .dark .sky[data-period='day'] {
+    --sky-1: rgb(14 165 233 / 0.26);
+    --sky-2: rgb(99 102 241 / 0.3);
+    --sky-3: rgb(20 184 166 / 0.18);
+  }
+  .dark .sky[data-period='dusk'] {
+    --sky-1: rgb(139 92 246 / 0.34);
+    --sky-2: rgb(244 63 94 / 0.24);
+    --sky-3: rgb(249 115 22 / 0.16);
+  }
+  .dark .sky[data-period='night'] {
+    --sky-1: rgb(79 70 229 / 0.38);
+    --sky-2: rgb(124 58 237 / 0.26);
+    --sky-3: rgb(37 99 235 / 0.22);
+    --sky-star: rgb(255 255 255 / 0.55);
+  }
+}

@@ -117,8 +117,8 @@ describe('first sign-in on this device', () => {
         start: 'fresh',
       }),
     )
+    expect(screen.getByText('Nothing planned today')).toBeTruthy()
     expect(screen.getByText('No habits yet')).toBeTruthy()
-    expect(screen.getByText('No goals yet')).toBeTruthy()
 
     const planner = storedPlanner('acc-priya')
     expect(planner.tasks).toEqual([])

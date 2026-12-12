@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { NAV_ITEMS } from './config/navigation.js'
 import { STORAGE_KEY } from './services/storage.js'
+import { showWholeDay } from './test/dashboard.js'
 import { renderApp } from './test/renderApp.jsx'
 
 const levelCard = () => screen.getByRole('region', { name: /^Level \d+$/ })
@@ -9,6 +10,8 @@ const levelCard = () => screen.getByRole('region', { name: /^Level \d+$/ })
 async function renderDashboard() {
   const result = renderApp('/')
   await screen.findByRole('heading', { level: 1, name: /Good (morning|afternoon|evening), Aarav/ })
+  // These tests use the real clock, so open the whole day: every task is then on screen.
+  showWholeDay()
   return result
 }
 
@@ -45,9 +48,10 @@ describe('navigation', () => {
 describe('dashboard', () => {
   it('renders every widget with sample data', async () => {
     await renderDashboard()
-    for (const name of ['Today’s tasks', 'Today’s schedule', 'Habits', 'XP this week', 'Goals', 'Achievements']) {
+    for (const name of ['Your day', 'Habits', 'Coming up', 'This week']) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeTruthy()
     }
+    expect(screen.getByRole('img', { name: /^Today \d+% done/ })).toBeTruthy()
     expect(within(levelCard()).getByText('2,585 XP earned in total')).toBeTruthy()
   })
 

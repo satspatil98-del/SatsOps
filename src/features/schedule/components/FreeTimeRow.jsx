@@ -1,7 +1,7 @@
 import { Coffee } from 'lucide-react'
 import { cn } from '../../../lib/cn.js'
 import { formatDuration, formatTime } from '../../../lib/dates.js'
-import { FREE_TIME_STYLE } from './calendarStyles.js'
+import { FREE_TIME_STYLE } from '../../../components/timetable/calendarStyles.js'
 
 /** A gap between commitments (with a 10-minute buffer either side). */
 export function FreeTimeRow({ slot }) {

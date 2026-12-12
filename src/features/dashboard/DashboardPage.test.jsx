@@ -1,17 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
 import { chooseAdd } from '../../test/addMenu.js'
+import { showWholeDay } from '../../test/dashboard.js'
 
 // Friday 11 December 2026, 09:00
 pinToday()
 
-async function renderDashboard() {
+async function renderDashboard(greeting = 'Good morning, Aarav') {
   const result = renderApp('/')
-  await screen.findByRole('heading', { level: 1, name: 'Good morning, Aarav' })
+  await screen.findByRole('heading', { level: 1, name: greeting })
   return result
 }
+
+/** Move the pinned clock to another time today (Friday 11 December 2026). */
+const setTime = (hours, minutes = 0) => vi.setSystemTime(new Date(2026, 11, 11, hours, minutes))
 
 const card = (name) => screen.getByRole('region', { name })
 
@@ -24,7 +28,7 @@ describe('dashboard (Phase 2)', () => {
     fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Print hall ticket' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add task' }))
 
-    expect(await within(card('Today’s tasks')).findByRole('checkbox', { name: 'Mark “Print hall ticket” as done' })).toBeTruthy()
+    expect(await within(card('Your day')).findByRole('checkbox', { name: 'Mark “Print hall ticket” as done' })).toBeTruthy()
   })
 
   it('opens Add from photo from the header', async () => {
@@ -33,18 +37,19 @@ describe('dashboard (Phase 2)', () => {
     expect(screen.getByRole('dialog', { name: 'Add from a photo' })).toBeTruthy()
   })
 
-  it('edits a task from Today’s tasks', async () => {
+  it('edits a task from Your day', async () => {
     await renderDashboard()
-    fireEvent.click(within(card('Today’s tasks')).getByRole('button', { name: 'Finalise slides for the marketing case competition' }))
+    showWholeDay()
+    fireEvent.click(within(card('Your day')).getByRole('button', { name: 'Finalise slides for the marketing case competition' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit task' })
     fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Finalise case slides' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
-    expect(await within(card('Today’s tasks')).findByRole('checkbox', { name: 'Mark “Finalise case slides” as done' })).toBeTruthy()
+    expect(await within(card('Your day')).findByRole('checkbox', { name: 'Mark “Finalise case slides” as done' })).toBeTruthy()
   })
 
   it('shows upcoming exams and events under Coming up', async () => {
     await renderDashboard()
-    const comingUp = within(card('Today’s tasks')).getByText('Coming up').parentElement
+    const comingUp = card('Coming up')
     const quiz = within(comingUp).getByText('Business Analytics quiz').closest('li')
     expect(within(quiz).getByLabelText('Exam')).toBeTruthy()
     expect(quiz.textContent).toMatch(/Tue/)
@@ -63,11 +68,101 @@ describe('dashboard (Phase 2)', () => {
 
     await act(() => router.navigate('/'))
     await screen.findByRole('heading', { level: 1, name: 'Good morning, Aarav' })
-    const timeline = card('Today’s schedule')
-    const item = within(timeline).getByText('Statistics retest').closest('li')
+    showWholeDay()
+    const item = within(card('Your day')).getByText('Statistics retest').closest('li')
     expect(item.textContent).toMatch(/5:00 pm/i)
     expect(item.textContent).toMatch(/6:00 pm/i)
     expect(within(item).getByText('Exam')).toBeTruthy()
     expect(screen.getByText(/1 exam/)).toBeTruthy()
+  })
+})
+
+describe('dashboard (Phase 3c)', () => {
+  it('shows today’s progress in the rings and updates them when a task is ticked', async () => {
+    await renderDashboard()
+    const rings = screen.getByRole('img', { name: /^Today \d+% done/ })
+    const before = rings.getAttribute('aria-label')
+    const [, tasksDone] = before.match(/: (\d+) of \d+ tasks/)
+
+    showWholeDay()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mark “Call home” as done' }))
+    await waitFor(() => expect(rings.getAttribute('aria-label')).toMatch(new RegExp(`: ${Number(tasksDone) + 1} of \\d+ tasks`)))
+  })
+
+  it('shows what’s on now, then the next few items, with the rest folded away', async () => {
+    await renderDashboard()
+    const day = card('Your day')
+    const ahead = within(day).getByRole('list', { name: 'Coming up today' })
+    const rows = within(ahead).getAllByRole('listitem')
+    expect(rows).toHaveLength(4)
+    expect(rows[0].textContent).toMatch(/Now · until 10:30 am/)
+    expect(rows[0].textContent).toMatch(/Corporate Strategy/)
+    expect(within(day).queryByText(/^Next ·/)).toBeNull()
+
+    fireEvent.click(within(day).getByRole('button', { name: 'Show 4 more items today' }))
+    expect(within(ahead).getAllByRole('listitem')).toHaveLength(8)
+    expect(within(ahead).getByText('Read 20 pages of current book')).toBeTruthy()
+
+    fireEvent.click(within(day).getByRole('button', { name: 'Show less' }))
+    expect(within(ahead).getAllByRole('listitem')).toHaveLength(4)
+  })
+
+  it('flags the next item and folds away what’s finished', async () => {
+    setTime(15, 40)
+    await renderDashboard('Good afternoon, Aarav')
+    const day = card('Your day')
+    const ahead = within(day).getByRole('list', { name: 'Coming up today' })
+    const [next] = within(ahead).getAllByRole('listitem')
+    expect(next.textContent).toMatch(/Next · in 35m/)
+    expect(next.textContent).toMatch(/Update CV with summer internship impact metrics/)
+
+    // Classes that have ended sit under "Earlier today"; a planned task whose time has passed moves to "Any time today".
+    expect(within(day).queryByText('Corporate Strategy')).toBeNull()
+    const earlierToggle = within(day).getByRole('button', { name: 'Earlier today · 3 items' })
+    fireEvent.click(earlierToggle)
+    expect(earlierToggle.getAttribute('aria-expanded')).toBe('true')
+    const earlier = within(day).getByRole('list', { name: 'Earlier today' })
+    expect(within(earlier).getByText('Corporate Strategy')).toBeTruthy()
+    expect(within(within(day).getByRole('list', { name: 'Any time today' })).getByText('Email Prof. Iyer about the project extension')).toBeTruthy()
+  })
+
+  it('checks in a habit from the Habits card', async () => {
+    await renderDashboard()
+    const habits = card('Habits')
+    const meta = () => within(habits).getByText(/ of \d+ today$/).textContent
+    const before = Number(meta().split(' ')[0])
+    fireEvent.click(within(habits).getByRole('button', { name: 'Check in Aptitude practice for today' }))
+    await waitFor(() =>
+      expect(within(habits).getByRole('button', { name: 'Undo today’s check-in for Aptitude practice' }).getAttribute('aria-pressed')).toBe('true'),
+    )
+    expect(Number(meta().split(' ')[0])).toBe(before + 1)
+  })
+
+  it('shows the week’s XP, stats and goals, and counts today’s XP as it’s earned', async () => {
+    await renderDashboard()
+    const week = card('This week')
+    const chart = within(week).getByRole('img', { name: /^XP earned per day over the last 7 days/ })
+    const todayXp = () => Number(chart.getAttribute('aria-label').match(/Fri (\d+) XP$/)[1])
+    const before = todayXp()
+    for (const label of ['Tasks finished', 'Habit check-ins', 'Best streak', 'Daily average']) {
+      expect(within(week).getByText(label)).toBeTruthy()
+    }
+    expect(within(week).getByText('Secure a final placement offer')).toBeTruthy()
+    expect(within(week).getByRole('link', { name: 'All goals' }).getAttribute('href')).toBe('/goals')
+
+    showWholeDay()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mark “Call home” as done' }))
+    await waitFor(() => expect(todayXp()).toBe(before + 10))
+  })
+
+  it('colours the background with the time of day', async () => {
+    const { container } = await renderDashboard()
+    expect(container.querySelector('[data-period]').dataset.period).toBe('day')
+  })
+
+  it('switches to the night sky in the evening', async () => {
+    setTime(21, 30)
+    const { container } = await renderDashboard('Good evening, Aarav')
+    expect(container.querySelector('[data-period]').dataset.period).toBe('night')
   })
 })

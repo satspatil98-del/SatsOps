@@ -1,4 +1,4 @@
-import { CATEGORY_STYLES } from '../../../components/timetable/timetableStyles.js'
+import { CATEGORY_STYLES } from './timetableStyles.js'
 
 /** Event colours: exams are rose, other one-off events fuchsia. Classes keep their timetable colours. */
 export const EVENT_STYLES = Object.freeze({

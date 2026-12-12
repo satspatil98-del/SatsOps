@@ -5,6 +5,7 @@ import { AppStatusScreen } from './AppStatusScreen.jsx'
 import { MobileDrawer } from './MobileDrawer.jsx'
 import { MobileTopBar } from './MobileTopBar.jsx'
 import { Sidebar } from './Sidebar.jsx'
+import { SkyBackdrop } from './SkyBackdrop.jsx'
 
 /**
  * Responsive application frame:
@@ -28,6 +29,8 @@ export function AppShell() {
         Skip to content
       </a>
 
+      <SkyBackdrop className="md:left-[72px] lg:left-[248px]" />
+
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[72px] border-r border-line bg-surface md:block lg:hidden">
         <Sidebar isRail />
       </aside>
@@ -38,7 +41,7 @@ export function AppShell() {
       <MobileTopBar onOpenMenu={() => setIsDrawerOpen(true)} />
       <MobileDrawer isOpen={isDrawerOpen} onClose={closeDrawer} />
 
-      <div className="md:pl-[72px] lg:pl-[248px]">
+      <div className="relative md:pl-[72px] lg:pl-[248px]">
         <main id="main-content" className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
           <Outlet />
         </main>
