@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
-import { CalendarPlus, CircleCheck, Crown, Flame, RotateCcw, ScanText, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { CalendarPlus, CircleCheck, Crown, FileText, Flame, RotateCcw, ScanText, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
 import { buildRevisionDates } from '../lib/capture.js'
-import { formatTime } from '../lib/dates.js'
+import { addDays, diffInDays, formatTime } from '../lib/dates.js'
 import {
   HABIT_CHECK_IN_XP,
   STREAK_BONUSES,
@@ -30,7 +30,7 @@ import { AppActionsContext, AppStateContext } from './appDataContext.js'
 import { appReducer, initialAppState } from './appReducer.js'
 import { useThemeClass } from './useThemeClass.js'
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : word.endsWith('s') ? 'es' : 's'}`
 
 export function AppDataProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialAppState)
@@ -289,32 +289,59 @@ export function AppDataProvider({ children }) {
   // ---------------------------------------------------------- smart capture
 
   /**
-   * Save reviewed items from a photo. Exams and events go on the schedule;
-   * exams can add revision tasks; tasks get a due date.
-   * @param {Array} drafts reviewed items (see lib/capture.js), each with `includeRevision` for exams
+   * Save what the user reviewed after adding a photo or file. New items are
+   * created, changed ones updated and removed classes deleted (or trimmed to the
+   * days the upload didn't cover). Exams can add revision tasks.
+   * @param {{ items: object[], classes: object[], source: 'photo' | 'file', sourceFile: string | null }} upload
+   *   only the included drafts; each has a `status` (see lib/importDiff.js)
    */
-  const importCapturedItems = useCallback(
-    (drafts, today) =>
+  const importReviewedItems = useCallback(
+    ({ items = [], classes = [], source, sourceFile = null }, today) =>
       runExclusive('capture:import', async () => {
-        const counts = { exam: 0, event: 0, task: 0, revision: 0 }
-        const created = { tasks: [], events: [] }
+        const origin = { source, sourceFile }
+        const label = source === 'file' && sourceFile ? sourceFile : 'a photo'
+        const counts = { class: 0, exam: 0, event: 0, task: 0, revision: 0, updated: 0, removed: 0 }
+        const saved = { tasks: [], events: [], fixedEvents: [] }
+        const removedClassIds = []
 
-        for (const draft of drafts) {
+        for (const draft of items) {
           if (draft.type === 'task') {
-            const notes = [draft.startTime ? `Due by ${formatTime(draft.startTime)}.` : '', 'Added from a photo.']
-              .filter(Boolean)
-              .join(' ')
-            created.tasks.push(
+            saved.tasks.push(
               await createTask({
                 title: draft.title,
-                notes,
+                notes: draft.startTime ? `Due by ${formatTime(draft.startTime)}.` : '',
                 priority: draft.priority,
                 dueDate: draft.date,
                 estimatedMinutes: draft.estimatedMinutes ?? 30,
                 category: draft.category,
+                ...origin,
               }),
             )
             counts.task += 1
+            continue
+          }
+
+          const fields = {
+            title: draft.title,
+            type: draft.type === 'exam' ? 'exam' : 'event',
+            date: draft.date,
+            startTime: draft.startTime || null,
+            endTime: draft.endTime || null,
+            location: draft.location ?? '',
+          }
+
+          if (draft.status === 'changed' && draft.existingId) {
+            const previous = stateRef.current.events.find((event) => event.id === draft.existingId)
+            saved.events.push(await updateEventRecord(draft.existingId, fields))
+            // Revision sessions move with the exam.
+            const shift = previous && previous.date !== draft.date ? diffInDays(previous.date, draft.date) : 0
+            for (const taskId of shift ? (previous.linkedTaskIds ?? []) : []) {
+              const task = stateRef.current.tasks.find((item) => item.id === taskId)
+              if (!task || isTaskDone(task)) continue
+              const moved = addDays(task.dueDate, shift)
+              saved.tasks.push(await updateTaskRecord(taskId, { dueDate: moved < today ? today : moved }))
+            }
+            counts.updated += 1
             continue
           }
 
@@ -325,45 +352,79 @@ export function AppDataProvider({ children }) {
               revisionTasks.push(
                 await createTask({
                   title: `Revise for ${draft.title} (${index + 1}/${dates.length})`,
-                  notes: `Revision session before the exam on ${draft.date}. Added from a photo.`,
+                  notes: `Revision session before the exam on ${draft.date}.`,
                   priority: draft.priority,
                   dueDate,
                   estimatedMinutes: 60,
                   category: draft.category,
+                  ...origin,
                 }),
               )
             }
             counts.revision += revisionTasks.length
           }
-
-          created.events.push(
+          saved.events.push(
             await createEventRecord({
-              title: draft.title,
-              type: draft.type === 'exam' ? 'exam' : 'event',
-              date: draft.date,
-              startTime: draft.startTime || null,
-              endTime: draft.endTime || null,
-              location: draft.location ?? '',
-              notes: draft.sourceText ? `From photo: “${draft.sourceText.slice(0, 280)}”` : '',
-              source: 'photo',
+              ...fields,
+              notes: draft.sourceText ? `From ${label}: “${draft.sourceText.slice(0, 280)}”` : '',
+              ...origin,
               linkedTaskIds: revisionTasks.map((task) => task.id),
             }),
           )
-          created.tasks.push(...revisionTasks)
-          counts[draft.type === 'exam' ? 'exam' : 'event'] += 1
+          saved.tasks.push(...revisionTasks)
+          counts[fields.type] += 1
         }
 
-        if (created.tasks.length) upserted('tasks', ...created.tasks)
-        if (created.events.length) upserted('events', ...created.events)
+        for (const draft of classes) {
+          const fields = {
+            title: draft.title,
+            category: draft.category,
+            daysOfWeek: draft.daysOfWeek,
+            startTime: draft.startTime,
+            endTime: draft.endTime,
+            location: draft.location ?? '',
+          }
+          if (draft.status === 'new') {
+            saved.fixedEvents.push(await createFixedEventRecord({ ...fields, ...origin }))
+            counts.class += 1
+          } else if (draft.status === 'changed') {
+            saved.fixedEvents.push(await updateFixedEventRecord(draft.existingId, { ...fields, ...origin }))
+            counts.updated += 1
+          } else if (draft.status === 'unchanged') {
+            // The upload now describes this class, so the next upload can compare with it.
+            saved.fixedEvents.push(await updateFixedEventRecord(draft.existingId, origin))
+          } else if (draft.status === 'removed') {
+            if (draft.remainingDays?.length) {
+              saved.fixedEvents.push(await updateFixedEventRecord(draft.existingId, { daysOfWeek: draft.remainingDays }))
+            } else {
+              await deleteFixedEventRecord(draft.existingId)
+              removedClassIds.push(draft.existingId)
+            }
+            counts.removed += 1
+          }
+        }
+
+        if (saved.tasks.length) upserted('tasks', ...saved.tasks)
+        if (saved.events.length) upserted('events', ...saved.events)
+        if (saved.fixedEvents.length) upserted('fixedEvents', ...saved.fixedEvents)
+        if (removedClassIds.length) removed('fixedEvents', ...removedClassIds)
 
         const parts = [
+          counts.class && plural(counts.class, 'class'),
           counts.exam && plural(counts.exam, 'exam'),
           counts.event && plural(counts.event, 'event'),
           counts.task && plural(counts.task, 'task'),
           counts.revision && plural(counts.revision, 'revision task'),
+          counts.updated && `${counts.updated} updated`,
+          counts.removed && `${counts.removed} removed`,
         ].filter(Boolean)
-        notify({ title: 'Added from photo', description: parts.join(', '), tone: 'success', icon: ScanText })
-        return created
+        notify({
+          title: source === 'file' ? 'Saved from your file' : 'Saved from your photo',
+          description: parts.join(', ') || 'Nothing needed changing.',
+          tone: 'success',
+          icon: source === 'file' ? FileText : ScanText,
+        })
+        return saved
       }),
     [notify, runExclusive],
   )
@@ -402,7 +463,7 @@ export function AppDataProvider({ children }) {
       addEvent,
       editEvent,
       removeEvent,
-      importCapturedItems,
+      importReviewedItems,
       setTheme,
       resetSampleData,
     }),
@@ -418,7 +479,7 @@ export function AppDataProvider({ children }) {
       addEvent,
       editEvent,
       removeEvent,
-      importCapturedItems,
+      importReviewedItems,
       setTheme,
       resetSampleData,
     ],

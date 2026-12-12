@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
+import { chooseAdd } from '../../test/addMenu.js'
 
 // Friday 11 December 2026, 09:00
 pinToday()
@@ -17,7 +18,7 @@ const card = (name) => screen.getByRole('region', { name })
 describe('dashboard (Phase 2)', () => {
   it('adds a task from the header, due today', async () => {
     await renderDashboard()
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    chooseAdd('Task')
     const dialog = screen.getByRole('dialog', { name: 'Add task' })
     expect(within(dialog).getByLabelText(/^Due date/).value).toBe('2026-12-11')
     fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Print hall ticket' } })
@@ -28,8 +29,8 @@ describe('dashboard (Phase 2)', () => {
 
   it('opens Add from photo from the header', async () => {
     await renderDashboard()
-    fireEvent.click(screen.getByRole('button', { name: 'Add from photo' }))
-    expect(screen.getByRole('dialog', { name: 'Add from photo' })).toBeTruthy()
+    chooseAdd('From a photo')
+    expect(screen.getByRole('dialog', { name: 'Add from a photo' })).toBeTruthy()
   })
 
   it('edits a task from Today’s tasks', async () => {
@@ -53,7 +54,7 @@ describe('dashboard (Phase 2)', () => {
   it('puts today’s timed exams on the schedule and in the summary', async () => {
     const { router } = renderApp('/timetable')
     await screen.findByRole('heading', { level: 1, name: 'Fixed Timetable' })
-    fireEvent.click(screen.getByRole('button', { name: 'Add exam or event' }))
+    chooseAdd('Exam or event')
     const dialog = screen.getByRole('dialog', { name: 'Add exam or event' })
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Statistics retest' } })
     fireEvent.change(within(dialog).getByLabelText(/^Starts/), { target: { value: '17:00' } })

@@ -63,7 +63,7 @@ export function ToastProvider({ children }) {
             )}
             <div className="min-w-0 flex-1 py-0.5">
               <p className="text-sm font-semibold text-ink tabular">{title}</p>
-              {description && <p className="mt-0.5 truncate text-[13px] text-ink-muted">{description}</p>}
+              {description && <p className="mt-0.5 line-clamp-2 text-[13px] text-ink-muted">{description}</p>}
             </div>
             <button
               type="button"

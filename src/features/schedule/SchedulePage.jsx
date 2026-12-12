@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CalendarPlus, Plus } from 'lucide-react'
+import { AddMenu } from '../../components/capture/AddMenu.jsx'
+import { CaptureDialog } from '../../components/capture/CaptureDialog.jsx'
 import { PageHeader } from '../../components/layout/PageHeader.jsx'
 import { TaskDialog } from '../../components/tasks/TaskDialog.jsx'
 import { EventDialog } from '../../components/timetable/EventDialog.jsx'
@@ -66,14 +67,7 @@ export function SchedulePage() {
         title="My Schedule"
         description="Classes, exams, events and planned tasks in one calendar, with the free time in between."
         actions={
-          <>
-            <Button icon={CalendarPlus} onClick={() => setDialog({ type: 'event', item: null })}>
-              Add exam or event
-            </Button>
-            <Button variant="primary" icon={Plus} onClick={() => setDialog({ type: 'task', item: null })}>
-              Add task
-            </Button>
-          </>
+          <AddMenu types={['task', 'event', 'class']} onSelect={(type) => setDialog({ type: type === 'class' ? 'fixed' : type, item: null })} />
         }
       />
 
@@ -142,6 +136,11 @@ export function SchedulePage() {
       <TaskDialog isOpen={dialog.type === 'task'} task={dialog.item} defaults={{ dueDate: date }} onClose={closeDialog} />
       <EventDialog isOpen={dialog.type === 'event'} event={dialog.item} defaultDate={date} onClose={closeDialog} />
       <FixedEventDialog isOpen={dialog.type === 'fixed'} fixedEvent={dialog.item} onClose={closeDialog} />
+      <CaptureDialog
+        isOpen={dialog.type === 'photo' || dialog.type === 'file'}
+        mode={dialog.type === 'file' ? 'file' : 'photo'}
+        onClose={closeDialog}
+      />
     </div>
   )
 }

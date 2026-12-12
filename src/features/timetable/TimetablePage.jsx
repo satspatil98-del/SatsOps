@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { CalendarPlus, Plus, ScanText } from 'lucide-react'
+import { AddMenu } from '../../components/capture/AddMenu.jsx'
 import { CaptureDialog } from '../../components/capture/CaptureDialog.jsx'
 import { PageHeader } from '../../components/layout/PageHeader.jsx'
-import { Button } from '../../components/ui/Button.jsx'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
 import { getDayOfWeek } from '../../lib/dates.js'
 import { useEvents, useFixedEvents, useToday } from '../../state/hooks.js'
@@ -25,17 +24,7 @@ export function TimetablePage() {
         title="Fixed Timetable"
         description="Your recurring classes and commitments, plus one-off dates like exams. Tasks are planned around these."
         actions={
-          <>
-            <Button icon={ScanText} onClick={() => setDialog({ type: 'capture' })}>
-              From photo
-            </Button>
-            <Button icon={CalendarPlus} onClick={() => setDialog({ type: 'event', item: null })}>
-              Add exam or event
-            </Button>
-            <Button variant="primary" icon={Plus} onClick={() => setDialog({ type: 'fixed', item: null })}>
-              Add class
-            </Button>
-          </>
+          <AddMenu types={['class', 'event']} onSelect={(type) => setDialog({ type: type === 'class' ? 'fixed' : type, item: null })} />
         }
       />
 
@@ -48,7 +37,11 @@ export function TimetablePage() {
 
       <FixedEventDialog isOpen={dialog.type === 'fixed'} fixedEvent={dialog.item} onClose={closeDialog} />
       <EventDialog isOpen={dialog.type === 'event'} event={dialog.item} defaultDate={today} onClose={closeDialog} />
-      <CaptureDialog isOpen={dialog.type === 'capture'} onClose={closeDialog} />
+      <CaptureDialog
+        isOpen={dialog.type === 'photo' || dialog.type === 'file'}
+        mode={dialog.type === 'file' ? 'file' : 'photo'}
+        onClose={closeDialog}
+      />
     </div>
   )
 }

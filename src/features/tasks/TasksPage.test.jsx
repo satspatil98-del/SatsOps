@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
+import { chooseAdd } from '../../test/addMenu.js'
 
 // Friday 11 December 2026, 09:00
 pinToday()
@@ -26,7 +27,7 @@ describe('Tasks page', () => {
 
   it('adds a task with a priority', async () => {
     await renderTasks()
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    chooseAdd('Task')
     const form = dialog('Add task')
     fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Book mock GD slot' } })
     fireEvent.click(within(form).getByRole('radio', { name: 'P1 Urgent' }))
@@ -40,7 +41,7 @@ describe('Tasks page', () => {
 
   it('keeps the dialog open and explains a missing title', async () => {
     await renderTasks()
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    chooseAdd('Task')
     fireEvent.click(within(dialog('Add task')).getByRole('button', { name: 'Add task' }))
     expect(await screen.findByText('Give the task a title.')).toBeTruthy()
     expect(within(dialog('Add task')).getByLabelText('Title').getAttribute('aria-invalid')).toBe('true')

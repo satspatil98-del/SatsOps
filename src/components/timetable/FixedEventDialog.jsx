@@ -3,8 +3,8 @@ import { Trash2 } from 'lucide-react'
 import { Button } from '../ui/Button.jsx'
 import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog.jsx'
 import { Field, SelectInput, TextInput } from '../ui/FormControls.jsx'
-import { cn } from '../../lib/cn.js'
-import { FIXED_EVENT_CATEGORIES, validateFixedEventInput, WEEK_DAYS } from '../../lib/timetable.js'
+import { DayPicker } from './DayPicker.jsx'
+import { FIXED_EVENT_CATEGORIES, validateFixedEventInput } from '../../lib/timetable.js'
 import { useAppActions } from '../../state/hooks.js'
 
 /** Add or edit a recurring weekly commitment. */
@@ -38,11 +38,6 @@ function FixedEventForm({ fixedEvent, onClose }) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
 
   const update = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }))
-  const toggleDay = (day) =>
-    setForm((current) => ({
-      ...current,
-      daysOfWeek: current.daysOfWeek.includes(day) ? current.daysOfWeek.filter((value) => value !== day) : [...current.daysOfWeek, day],
-    }))
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -78,28 +73,11 @@ function FixedEventForm({ fixedEvent, onClose }) {
           <p id={fieldId('days-label')} className="mb-1.5 text-[13px] font-medium text-ink">
             Repeats on
           </p>
-          <div role="group" aria-labelledby={fieldId('days-label')} className="grid grid-cols-7 gap-1.5">
-            {WEEK_DAYS.map((day) => {
-              const isSelected = form.daysOfWeek.includes(day.value)
-              return (
-                <button
-                  key={day.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={day.label}
-                  onClick={() => toggleDay(day.value)}
-                  className={cn(
-                    'h-10 rounded-lg border text-[13px] font-medium transition-colors duration-150',
-                    isSelected
-                      ? 'border-brand-600 bg-brand-600 text-white'
-                      : 'border-line bg-surface text-ink-muted hover:bg-surface-hover hover:text-ink',
-                  )}
-                >
-                  {day.short}
-                </button>
-              )
-            })}
-          </div>
+          <DayPicker
+            value={form.daysOfWeek}
+            onChange={(daysOfWeek) => setForm((current) => ({ ...current, daysOfWeek }))}
+            labelledBy={fieldId('days-label')}
+          />
           {errors.daysOfWeek && <p className="mt-1.5 text-[12.5px] text-rose-600 dark:text-rose-400">{errors.daysOfWeek}</p>}
         </div>
 

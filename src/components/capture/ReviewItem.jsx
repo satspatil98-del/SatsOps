@@ -6,6 +6,8 @@ import { formatShortDate } from '../../lib/dates.js'
 import { PriorityPicker } from '../tasks/PriorityPicker.jsx'
 import { Field, TextInput } from '../ui/FormControls.jsx'
 import { SegmentedControl } from '../ui/SegmentedControl.jsx'
+import { describeEvent } from './captureDrafts.js'
+import { ImportStatusBadge } from './ImportStatusBadge.jsx'
 
 const TYPE_OPTIONS = [
   { value: 'exam', label: 'Exam' },
@@ -47,16 +49,19 @@ export function ReviewItem({ draft, index, today, errors = {}, onChange }) {
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-ink">
-          <input
-            type="checkbox"
-            checked={draft.isIncluded}
-            onChange={(event) => set({ isIncluded: event.target.checked })}
-            className="size-4 cursor-pointer rounded accent-brand-600"
-          />
-          Item {index + 1}
-          {!draft.isIncluded && <span className="font-normal text-ink-subtle">· skipped</span>}
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={draft.isIncluded}
+              onChange={(event) => set({ isIncluded: event.target.checked })}
+              className="size-4 cursor-pointer rounded accent-brand-600"
+            />
+            Item {index + 1}
+            {!draft.isIncluded && <span className="font-normal text-ink-subtle">· skipped</span>}
+          </label>
+          {draft.status && draft.status !== 'new' && <ImportStatusBadge status={draft.status} />}
+        </div>
         <SegmentedControl
           label={`Type of item ${index + 1}`}
           options={TYPE_OPTIONS}
@@ -64,6 +69,13 @@ export function ReviewItem({ draft, index, today, errors = {}, onChange }) {
           onChange={(type) => set({ type, includeRevision: type === 'exam' && buildRevisionDates(draft.date, today).length > 0 })}
         />
       </div>
+
+      {draft.status === 'changed' && draft.previous && (
+        <p className="mt-2 text-[12.5px] text-ink-subtle tabular">
+          Was: {describeEvent(draft.previous)}
+          {draft.previous.linkedTaskIds?.length > 0 && draft.previous.date !== draft.date && '. Its revision tasks move with it.'}
+        </p>
+      )}
 
       {draft.isIncluded && (
         <div className="mt-4 space-y-4">
@@ -107,7 +119,7 @@ export function ReviewItem({ draft, index, today, errors = {}, onChange }) {
             </div>
           )}
 
-          {draft.type === 'exam' && (
+          {draft.type === 'exam' && draft.status !== 'changed' && (
             <label
               className={cn(
                 'flex items-start gap-3 rounded-lg border border-line bg-surface-muted/60 p-3 text-[13px]',

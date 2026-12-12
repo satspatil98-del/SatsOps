@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Plus, ScanText } from 'lucide-react'
+import { AddMenu } from '../../../components/capture/AddMenu.jsx'
 import { CaptureDialog } from '../../../components/capture/CaptureDialog.jsx'
 import { PageHeader } from '../../../components/layout/PageHeader.jsx'
 import { TaskDialog } from '../../../components/tasks/TaskDialog.jsx'
-import { Button } from '../../../components/ui/Button.jsx'
+import { EventDialog } from '../../../components/timetable/EventDialog.jsx'
+import { FixedEventDialog } from '../../../components/timetable/FixedEventDialog.jsx'
 import { formatLongDate, getDayPeriod, timeToMinutes } from '../../../lib/dates.js'
 import { useProfile } from '../../../state/hooks.js'
 import { useDashboardData } from '../useDashboardData.js'
@@ -41,19 +42,16 @@ export function DashboardHeader() {
         eyebrow={formatLongDate(data.today)}
         title={`Good ${getDayPeriod(data.now)}, ${firstName}`}
         description={buildSummary(data)}
-        actions={
-          <>
-            <Button icon={ScanText} onClick={() => setOpenDialog('capture')}>
-              Add from photo
-            </Button>
-            <Button variant="primary" icon={Plus} onClick={() => setOpenDialog('task')}>
-              Add task
-            </Button>
-          </>
-        }
+        actions={<AddMenu types={['task', 'event', 'class']} onSelect={setOpenDialog} />}
       />
       <TaskDialog isOpen={openDialog === 'task'} onClose={closeDialog} defaults={{ dueDate: data.today }} />
-      <CaptureDialog isOpen={openDialog === 'capture'} onClose={closeDialog} />
+      <EventDialog isOpen={openDialog === 'event'} defaultDate={data.today} onClose={closeDialog} />
+      <FixedEventDialog isOpen={openDialog === 'class'} onClose={closeDialog} />
+      <CaptureDialog
+        isOpen={openDialog === 'photo' || openDialog === 'file'}
+        mode={openDialog === 'file' ? 'file' : 'photo'}
+        onClose={closeDialog}
+      />
     </>
   )
 }

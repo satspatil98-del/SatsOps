@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
+import { chooseAdd } from '../../test/addMenu.js'
 
 // Friday 11 December 2026, 09:00
 pinToday()
@@ -31,7 +32,7 @@ describe('Fixed Timetable page', () => {
 
   it('adds a weekly class', async () => {
     await renderTimetable()
-    fireEvent.click(screen.getByRole('button', { name: 'Add class' }))
+    chooseAdd('Class')
     const form = dialog('Add class or commitment')
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Business Law' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Monday' }))
@@ -49,7 +50,7 @@ describe('Fixed Timetable page', () => {
 
   it('needs at least one day and an end after the start', async () => {
     await renderTimetable()
-    fireEvent.click(screen.getByRole('button', { name: 'Add class' }))
+    chooseAdd('Class')
     const form = dialog('Add class or commitment')
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Yoga' } })
     fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: '08:00' } })
@@ -76,7 +77,7 @@ describe('Fixed Timetable page', () => {
 
   it('adds an exam, then deletes it', async () => {
     await renderTimetable()
-    fireEvent.click(screen.getByRole('button', { name: 'Add exam or event' }))
+    chooseAdd('Exam or event')
     const form = dialog('Add exam or event')
     expect(within(form).getByRole('radio', { name: 'Exam' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Corporate Finance end-term exam' } })

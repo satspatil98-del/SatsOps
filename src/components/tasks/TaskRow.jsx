@@ -1,4 +1,4 @@
-import { CalendarClock, Clock, Pencil, ScanText, Trash2 } from 'lucide-react'
+import { CalendarClock, Clock, FileText, Pencil, ScanText, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/cn.js'
 import { formatDuration, formatRelativeDay } from '../../lib/dates.js'
 import { xpForTask } from '../../lib/gamification.js'
@@ -15,7 +15,6 @@ export function TaskRow({ task, today, onToggle, onEdit, onDelete, showDueDate =
   const isDone = isTaskDone(task)
   const overdue = isOverdue(task, today)
   const xp = xpForTask(task)
-  const fromPhoto = task.notes?.includes('Added from a photo')
 
   return (
     <li className="group flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-150 hover:bg-surface-hover">
@@ -59,10 +58,16 @@ export function TaskRow({ task, today, onToggle, onEdit, onDelete, showDueDate =
               {formatRelativeDay(task.dueDate, today)}
             </span>
           )}
-          {fromPhoto && (
+          {task.source === 'photo' && (
             <span className="inline-flex items-center gap-1" title="Added from a photo">
               <ScanText size={12} aria-hidden="true" />
               Photo
+            </span>
+          )}
+          {task.source === 'file' && (
+            <span className="inline-flex items-center gap-1" title={task.sourceFile ? `Added from ${task.sourceFile}` : 'Added from a file'}>
+              <FileText size={12} aria-hidden="true" />
+              File
             </span>
           )}
           {overdue && (

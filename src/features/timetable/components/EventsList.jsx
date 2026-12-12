@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarDays, CalendarX2, GraduationCap, MapPin, ScanText } from 'lucide-react'
+import { CalendarDays, CalendarX2, FileText, GraduationCap, MapPin, ScanText } from 'lucide-react'
 import { Badge } from '../../../components/ui/Badge.jsx'
 import { Card, CardHeader } from '../../../components/ui/Card.jsx'
 import { EmptyState } from '../../../components/ui/EmptyState.jsx'
@@ -42,8 +42,11 @@ function EventRow({ event, today, onEdit }) {
             <Badge tone={isExam ? 'danger' : 'brand'} icon={isExam ? GraduationCap : CalendarDays}>
               {isExam ? 'Exam' : 'Event'}
             </Badge>
-            {event.source === 'photo' && (
-              <Badge icon={ScanText}>From photo</Badge>
+            {event.source === 'photo' && <Badge icon={ScanText}>From photo</Badge>}
+            {event.source === 'file' && (
+              <span title={event.sourceFile ? `Added from ${event.sourceFile}` : undefined}>
+                <Badge icon={FileText}>From file</Badge>
+              </span>
             )}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-ink-subtle tabular">

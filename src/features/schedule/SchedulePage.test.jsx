@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
+import { chooseAdd } from '../../test/addMenu.js'
 
 // Friday 11 December 2026, 09:00
 pinToday()
@@ -114,7 +115,7 @@ describe('My Schedule on a phone', () => {
     fireEvent.keyDown(window, { key: 't' })
     expect(rangeLabel()).toBe('7 – 13 Dec 2026')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    chooseAdd('Task')
     const title = within(dialog('Add task')).getByLabelText('Title')
     fireEvent.keyDown(title, { key: 'm' })
     fireEvent.keyDown(window, { key: 'd' })
@@ -168,7 +169,7 @@ describe('My Schedule on a phone', () => {
 
   it('adds a task due on the selected date', async () => {
     await renderSchedule('/schedule?view=day&date=2026-12-14')
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }))
+    chooseAdd('Task')
     expect(within(dialog('Add task')).getByLabelText(/Due date/).value).toBe('2026-12-14')
   })
 })

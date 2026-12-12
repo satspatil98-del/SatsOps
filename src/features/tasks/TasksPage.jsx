@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { ListChecks, Plus, ScanText, SearchX } from 'lucide-react'
+import { ListChecks, Plus, SearchX } from 'lucide-react'
+import { AddMenu } from '../../components/capture/AddMenu.jsx'
 import { CaptureDialog } from '../../components/capture/CaptureDialog.jsx'
 import { PageHeader } from '../../components/layout/PageHeader.jsx'
 import { TaskDialog } from '../../components/tasks/TaskDialog.jsx'
 import { TaskRow } from '../../components/tasks/TaskRow.jsx'
+import { EventDialog } from '../../components/timetable/EventDialog.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Card } from '../../components/ui/Card.jsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx'
@@ -51,16 +53,7 @@ export function TasksPage() {
       <PageHeader
         title="Tasks"
         description={`${openCount} open ${openCount === 1 ? 'task' : 'tasks'}. Complete them to earn XP.`}
-        actions={
-          <>
-            <Button icon={ScanText} onClick={() => setDialog({ type: 'capture' })}>
-              Add from photo
-            </Button>
-            <Button variant="primary" icon={Plus} onClick={() => setDialog({ type: 'task', task: null })}>
-              Add task
-            </Button>
-          </>
-        }
+        actions={<AddMenu types={['task', 'event']} onSelect={(type) => setDialog({ type, task: null })} />}
       />
 
       <TaskFilters filters={filters} categories={categories} onChange={setFilters} />
@@ -126,7 +119,12 @@ export function TasksPage() {
         defaults={{ dueDate: today }}
         onClose={closeDialog}
       />
-      <CaptureDialog isOpen={dialog.type === 'capture'} onClose={closeDialog} />
+      <EventDialog isOpen={dialog.type === 'event'} defaultDate={today} onClose={closeDialog} />
+      <CaptureDialog
+        isOpen={dialog.type === 'photo' || dialog.type === 'file'}
+        mode={dialog.type === 'file' ? 'file' : 'photo'}
+        onClose={closeDialog}
+      />
       <ConfirmDialog
         isOpen={Boolean(deleting)}
         onClose={closeDialog}
