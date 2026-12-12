@@ -64,13 +64,19 @@ export async function watchAccount(callback) {
   return () => data.subscription.unsubscribe()
 }
 
-/** Send the browser to Google. It comes back to the current page. */
-export async function signInWithGoogle() {
+/**
+ * Send the browser to Google. It comes back to the current page.
+ * - `loginHint` (an email): Google goes straight through if that account is signed in there.
+ * - `chooseAccount`: always show Google's account list, to switch accounts.
+ * With neither, Google decides: no list when only one account is signed in there.
+ */
+export async function signInWithGoogle({ loginHint, chooseAccount = false } = {}) {
   const supabase = await getSupabase()
   const redirectTo = new URL(window.location.pathname, window.location.origin).href
+  const queryParams = chooseAccount ? { prompt: 'select_account' } : loginHint ? { login_hint: loginHint } : null
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo, queryParams: { prompt: 'select_account' } },
+    options: queryParams ? { redirectTo, queryParams } : { redirectTo },
   })
   if (error) throw new Error(describeSignInError(error), { cause: error })
 }

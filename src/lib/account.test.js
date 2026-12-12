@@ -4,6 +4,7 @@ import {
   fromProfileRow,
   getFirstName,
   getOnboardingDefaults,
+  getReturningStart,
   OCCUPATION_LABELS,
   toAccount,
   toProfileRow,
@@ -136,8 +137,30 @@ describe('profile rows', () => {
       occupationLabel: '',
       dayStart: '07:00',
       dayEnd: '23:00',
+      startMode: 'fresh',
     })
     expect(fromProfileRow(null)).toBeNull()
+  })
+
+  it('ignores an unknown start mode', () => {
+    expect(fromProfileRow({ name: 'Priya', start_mode: 'cloud' }).startMode).toBeNull()
+    expect(fromProfileRow({ name: 'Priya' }).startMode).toBeNull()
+  })
+})
+
+describe('getReturningStart', () => {
+  it('keeps the planner already in this browser', () => {
+    expect(getReturningStart({ startMode: 'sample' }, { hasDevicePlanner: true })).toBe('device')
+  })
+
+  it('brings back the sample week for someone who started with it', () => {
+    expect(getReturningStart({ startMode: 'sample' })).toBe('sample')
+  })
+
+  it('starts empty otherwise, even if they first kept another device’s planner', () => {
+    expect(getReturningStart({ startMode: 'fresh' })).toBe('fresh')
+    expect(getReturningStart({ startMode: 'device' })).toBe('fresh')
+    expect(getReturningStart({ startMode: null }, { hasDevicePlanner: false })).toBe('fresh')
   })
 })
 

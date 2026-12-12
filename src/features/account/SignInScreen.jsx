@@ -1,5 +1,7 @@
 import { CalendarDays, FileUp, Loader2, Sparkles } from 'lucide-react'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
+import { getFirstName } from '../../lib/account.js'
+import { cn } from '../../lib/cn.js'
 import { useAccount } from '../../state/hooks.js'
 import { AccountScreenLayout } from './components/AccountScreenLayout.jsx'
 import { GoogleLogo } from './components/GoogleLogo.jsx'
@@ -11,10 +13,25 @@ const FEATURES = [
   { icon: Sparkles, title: 'Earn XP as you go', text: 'Finish tasks and keep streaks to level up.' },
 ]
 
-/** First screen for signed-out visitors: what SatsOps is, and Continue with Google. */
+const GOOGLE_BUTTON_CLASSES =
+  'mt-6 inline-flex w-full items-center gap-3 rounded-xl border border-line-strong bg-surface text-[15px] font-medium text-ink shadow-card transition-[background-color,box-shadow,transform] duration-150 ease-out hover:bg-surface-hover hover:shadow-raised focus-visible:ring-3 focus-visible:ring-brand-500/30 focus-visible:outline-none active:scale-[0.99] disabled:pointer-events-none disabled:opacity-70'
+
+function GoogleIcon({ isBusy }) {
+  return isBusy ? (
+    <Loader2 size={18} aria-hidden="true" className="shrink-0 animate-spin text-ink-subtle" />
+  ) : (
+    <GoogleLogo className="size-[18px] shrink-0" />
+  )
+}
+
+/**
+ * First screen for signed-out visitors: what SatsOps is, and Continue with Google.
+ * Someone who signed in here before sees "Continue as <name>", which takes them
+ * through Google without the account list.
+ */
 export function SignInScreen() {
   usePageTitle('Sign in')
-  const { signIn, isRedirecting, error } = useAccount()
+  const { signIn, isRedirecting, error, lastAccount } = useAccount()
 
   return (
     <AccountScreenLayout>
@@ -43,19 +60,42 @@ export function SignInScreen() {
             </p>
           )}
 
-          <button
-            type="button"
-            onClick={signIn}
-            disabled={isRedirecting}
-            className="mt-6 inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line-strong bg-surface px-5 text-[15px] font-medium text-ink shadow-card transition-[background-color,box-shadow,transform] duration-150 ease-out hover:bg-surface-hover hover:shadow-raised focus-visible:ring-3 focus-visible:ring-brand-500/30 focus-visible:outline-none active:scale-[0.99] disabled:pointer-events-none disabled:opacity-70 sm:w-auto sm:min-w-72"
-          >
-            {isRedirecting ? (
-              <Loader2 size={18} aria-hidden="true" className="animate-spin text-ink-subtle" />
-            ) : (
-              <GoogleLogo className="size-[18px]" />
-            )}
-            {isRedirecting ? 'Opening Google…' : 'Continue with Google'}
-          </button>
+          {lastAccount ? (
+            <div className="sm:max-w-sm">
+              <button
+                type="button"
+                onClick={() => signIn({ loginHint: lastAccount.email })}
+                disabled={isRedirecting}
+                className={cn(GOOGLE_BUTTON_CLASSES, 'h-14 px-4 text-left')}
+              >
+                <GoogleIcon isBusy={isRedirecting} />
+                <span className="min-w-0">
+                  <span className="block truncate">
+                    {isRedirecting ? 'Opening Google…' : `Continue as ${getFirstName(lastAccount)}`}
+                  </span>
+                  <span className="block truncate text-[12.5px] font-normal text-ink-muted">{lastAccount.email}</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => signIn({ chooseAccount: true })}
+                disabled={isRedirecting}
+                className="mt-1.5 -ml-1 inline-flex h-10 items-center rounded-md px-1 text-[13px] font-medium text-ink-muted underline decoration-line-strong underline-offset-2 transition-colors duration-150 hover:text-ink hover:decoration-current focus-visible:ring-3 focus-visible:ring-brand-500/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
+              >
+                Use another Google account
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => signIn()}
+              disabled={isRedirecting}
+              className={cn(GOOGLE_BUTTON_CLASSES, 'h-12 justify-center px-5 sm:w-auto sm:min-w-72')}
+            >
+              <GoogleIcon isBusy={isRedirecting} />
+              {isRedirecting ? 'Opening Google…' : 'Continue with Google'}
+            </button>
+          )}
           <p className="mt-3 max-w-sm text-[12.5px] leading-relaxed text-ink-subtle">
             We use your Google name, email and photo to create your account. Your planner is saved on this device.{' '}
             <a

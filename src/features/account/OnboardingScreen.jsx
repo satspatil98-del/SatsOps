@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, Loader2, LogOut } from 'lucide-react'
-import { SplashScreen } from '../../components/layout/SplashScreen.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field, TextInput } from '../../components/ui/FormControls.jsx'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
@@ -249,21 +248,13 @@ function OnboardingForm({ account, defaults, isReturning, canKeepDeviceData, onD
   )
 }
 
-/** First sign-in on this device: name, occupation, day hours and how to start. */
-export function OnboardingScreen({ canKeepDeviceData, onDone }) {
+/**
+ * First sign-in: name, occupation, day hours and how to start. Returning
+ * accounts normally skip it; `savedProfile` pre-fills it when they can't.
+ */
+export function OnboardingScreen({ savedProfile = null, canKeepDeviceData, onDone }) {
   usePageTitle('Set up your planner')
-  const { account, signOut, loadSavedProfile } = useAccount()
-  const [savedProfile, setSavedProfile] = useState(undefined)
-
-  useEffect(() => {
-    let isActive = true
-    loadSavedProfile().then((profile) => isActive && setSavedProfile(profile))
-    return () => {
-      isActive = false
-    }
-  }, [loadSavedProfile])
-
-  if (savedProfile === undefined) return <SplashScreen />
+  const { account, signOut } = useAccount()
 
   return (
     <AccountScreenLayout

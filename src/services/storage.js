@@ -10,6 +10,9 @@ export const STORAGE_KEY = 'satsops:v1'
 /** Last theme used on this device, read by index.html before the first paint. */
 export const THEME_HINT_KEY = 'satsops:theme'
 
+/** The last account signed in on this device, so the sign-in screen can offer "Continue as …". */
+export const LAST_ACCOUNT_KEY = 'satsops:last-account'
+
 /** Each signed-in account keeps its planner under its own key on this device. */
 export const storageKeyFor = (accountId) => (accountId ? `${STORAGE_KEY}:${accountId}` : STORAGE_KEY)
 
@@ -81,6 +84,22 @@ export function writeThemeHint(theme) {
     window.localStorage.setItem(THEME_HINT_KEY, theme)
   } catch {
     // Private browsing can refuse storage; the theme still applies for this visit.
+  }
+}
+
+/** The last account signed in on this device (`{ email, name }`), or null. */
+export function readLastAccount() {
+  const saved = readKey(LAST_ACCOUNT_KEY)
+  if (typeof saved?.email !== 'string' || !saved.email) return null
+  return { email: saved.email, name: typeof saved.name === 'string' ? saved.name : '' }
+}
+
+/** Remember who signed in, for the next visit's sign-in screen. Only the email and name are kept. */
+export function writeLastAccount({ email, name }) {
+  try {
+    window.localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ email, name: name ?? '' }))
+  } catch {
+    // Private browsing can refuse storage; the sign-in screen then shows the plain Google button.
   }
 }
 

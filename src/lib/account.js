@@ -107,7 +107,18 @@ export function fromProfileRow(row) {
     occupationLabel: row.occupation_label ?? '',
     dayStart: row.day_start ?? '07:00',
     dayEnd: row.day_end ?? '23:00',
+    startMode: START_OPTIONS.includes(row.start_mode) ? row.start_mode : null,
   }
+}
+
+/**
+ * How a returning account's planner starts on a device that has none yet, so
+ * the setup form isn't shown again: keep the planner already in this browser,
+ * otherwise the sample week if that is how they first started, otherwise empty.
+ */
+export function getReturningStart(savedProfile, { hasDevicePlanner = false } = {}) {
+  if (hasDevicePlanner) return 'device'
+  return savedProfile?.startMode === 'sample' ? 'sample' : 'fresh'
 }
 
 /** A friendly sentence for a failed sign-in (cancelled, misconfigured or offline). */

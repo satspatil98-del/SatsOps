@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createSeedData } from '../../data/seed.js'
 import * as accountService from '../../services/accountService.js'
 import * as authService from '../../services/authService.js'
-import { storageKeyFor, STORAGE_KEY } from '../../services/storage.js'
+import { LAST_ACCOUNT_KEY, storageKeyFor, STORAGE_KEY } from '../../services/storage.js'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
 
@@ -27,6 +27,16 @@ vi.mock('../../services/accountService.js', () => ({
 }))
 
 const PRIYA = { id: 'acc-priya', email: 'priya@example.com', name: 'Priya Sharma', avatarUrl: null }
+
+/** What Priya saved when she set up on another device. */
+const PRIYA_PROFILE = {
+  name: 'Priya S',
+  occupationType: 'freelancer',
+  occupationLabel: 'Designer',
+  dayStart: '08:00',
+  dayEnd: '22:30',
+  startMode: 'fresh',
+}
 
 const signedInAs = (account) => authService.restoreSession.mockResolvedValue({ account, error: null })
 const storedPlanner = (accountId) => JSON.parse(window.localStorage.getItem(storageKeyFor(accountId)))
@@ -55,8 +65,34 @@ describe('signing in', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
-    expect(authService.signInWithGoogle).toHaveBeenCalledTimes(1)
+    // No forced account list: Google decides, and skips it when one account is signed in there.
+    expect(authService.signInWithGoogle).toHaveBeenCalledExactlyOnceWith({ loginHint: undefined, chooseAccount: false })
     expect(await screen.findByRole('button', { name: 'Opening Google…' })).toHaveProperty('disabled', true)
+  })
+
+  it('offers to continue as the person who last signed in on this device', async () => {
+    window.localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ email: 'priya@example.com', name: 'Priya Sharma' }))
+    authService.restoreSession.mockResolvedValue({ account: null, error: null })
+    renderApp('/')
+
+    const button = await screen.findByRole('button', { name: /^Continue as Priya/ })
+    expect(button.textContent).toContain('priya@example.com')
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull()
+
+    fireEvent.click(button)
+    expect(authService.signInWithGoogle).toHaveBeenCalledExactlyOnceWith({
+      loginHint: 'priya@example.com',
+      chooseAccount: false,
+    })
+  })
+
+  it('can switch to another Google account', async () => {
+    window.localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ email: 'priya@example.com', name: 'Priya Sharma' }))
+    authService.restoreSession.mockResolvedValue({ account: null, error: null })
+    renderApp('/')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Use another Google account' }))
+    expect(authService.signInWithGoogle).toHaveBeenCalledExactlyOnceWith({ loginHint: undefined, chooseAccount: true })
   })
 
   it('explains a failed or cancelled sign-in', async () => {
@@ -82,6 +118,81 @@ describe('signing in', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: /Good morning, Priya/ })).toBeTruthy()
     expect(accountService.recordVisit).toHaveBeenCalledWith('acc-priya')
+    expect(accountService.fetchAccountProfile).not.toHaveBeenCalled()
+    expect(JSON.parse(window.localStorage.getItem(LAST_ACCOUNT_KEY))).toEqual({
+      email: 'priya@example.com',
+      name: 'Priya Sharma',
+    })
+  })
+})
+
+describe('returning on another device or browser', () => {
+  it('opens the planner straight away from the saved profile, without the setup form', async () => {
+    signedInAs(PRIYA)
+    accountService.fetchAccountProfile.mockResolvedValue(PRIYA_PROFILE)
+    renderApp('/')
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Good morning, Priya/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Create my planner' })).toBeNull()
+    expect(await screen.findByText('Welcome back, Priya')).toBeTruthy()
+    expect(screen.getByText(/Plans on your other devices stay there/)).toBeTruthy()
+    expect(accountService.fetchAccountProfile).toHaveBeenCalledWith('acc-priya')
+    expect(accountService.saveAccountProfile).not.toHaveBeenCalled()
+
+    const planner = storedPlanner('acc-priya')
+    expect(planner.tasks).toEqual([])
+    expect(planner.profile).toMatchObject({
+      name: 'Priya S',
+      occupationType: 'freelancer',
+      occupationLabel: 'Designer',
+      dayStart: '08:00',
+      dayEnd: '22:30',
+    })
+  })
+
+  it('brings back the sample week for someone who started with it', async () => {
+    signedInAs(PRIYA)
+    accountService.fetchAccountProfile.mockResolvedValue({ ...PRIYA_PROFILE, startMode: 'sample' })
+    renderApp('/')
+
+    expect(await screen.findByText(/This device starts with the sample week/)).toBeTruthy()
+    expect(storedPlanner('acc-priya').tasks.length).toBeGreaterThan(0)
+  })
+
+  it('keeps the planner already in this browser', async () => {
+    signedInAs(PRIYA)
+    accountService.fetchAccountProfile.mockResolvedValue(PRIYA_PROFILE)
+    const old = createSeedData()
+    old.tasks[0].title = 'My own task from before'
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(old))
+    renderApp('/tasks')
+
+    expect(await screen.findByText('My own task from before')).toBeTruthy()
+    expect(screen.getByText(/kept the planner already in this browser/)).toBeTruthy()
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(storedPlanner('acc-priya').profile.name).toBe('Priya S')
+  })
+
+  it('shows the form, pre-filled, when this browser’s old planner can’t be read', async () => {
+    signedInAs(PRIYA)
+    accountService.fetchAccountProfile.mockResolvedValue(PRIYA_PROFILE)
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...createSeedData(), schemaVersion: 99 }))
+    renderApp('/')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back, Priya' })).toBeTruthy()
+    expect(screen.getByLabelText('Your name').value).toBe('Priya S')
+    expect(screen.getByRole('radio', { name: 'Freelancer' }).checked).toBe(true)
+    expect(screen.getByLabelText('Ends at').value).toBe('22:30')
+    expect(window.localStorage.getItem(storageKeyFor('acc-priya'))).toBeNull()
+  })
+
+  it('falls back to the setup form when the saved profile can’t be loaded', async () => {
+    signedInAs(PRIYA)
+    accountService.fetchAccountProfile.mockRejectedValue(new Error('We couldn’t load your profile: offline'))
+    renderApp('/')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Priya' })).toBeTruthy()
+    expect(screen.getByLabelText('Your name').value).toBe('Priya Sharma')
   })
 })
 
@@ -152,23 +263,6 @@ describe('first sign-in on this device', () => {
     expect(storedPlanner('acc-priya').profile.name).toBe('Priya Sharma')
   })
 
-  it('welcomes back someone who set up on another device', async () => {
-    signedInAs(PRIYA)
-    accountService.fetchAccountProfile.mockResolvedValue({
-      name: 'Priya S',
-      occupationType: 'freelancer',
-      occupationLabel: 'Designer',
-      dayStart: '08:00',
-      dayEnd: '22:30',
-    })
-    renderApp('/')
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back, Priya' })).toBeTruthy()
-    expect(screen.getByLabelText('Your name').value).toBe('Priya S')
-    expect(screen.getByRole('radio', { name: 'Freelancer' }).checked).toBe(true)
-    expect(screen.getByLabelText('Ends at').value).toBe('22:30')
-  })
-
   it('keeps the form and explains when the profile can’t be saved', async () => {
     signedInAs(PRIYA)
     accountService.saveAccountProfile.mockRejectedValueOnce(new Error('We couldn’t save your profile: offline'))
@@ -187,7 +281,7 @@ describe('first sign-in on this device', () => {
     renderApp('/')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /^Continue as Priya/ })).toBeTruthy()
     expect(authService.signOut).toHaveBeenCalledTimes(1)
   })
 })
@@ -203,7 +297,8 @@ describe('account in Settings', () => {
     expect(within(await screen.findByRole('region', { name: 'Account' })).getByText('priya@example.com')).toBeTruthy()
     fireEvent.click(within(accountCard()).getByRole('button', { name: 'Sign out' }))
 
-    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeTruthy()
+    // Signing back in is one tap: the sign-in screen remembers who was here.
+    expect(await screen.findByRole('button', { name: /^Continue as Priya/ })).toBeTruthy()
     expect(await screen.findByText('Signed out')).toBeTruthy()
     expect(storedPlanner('acc-priya')).not.toBeNull()
   })
