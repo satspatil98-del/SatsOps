@@ -110,7 +110,8 @@ Every entity carries `id` (UUID), `userId`, `createdAt` and `updatedAt` from day
 | T14 | Testing | **Vitest** + **React Testing Library** (+ `@testing-library/dom`) + **jsdom** (dev only), plus headless-browser screenshots at three breakpoints. `jest-dom` and `user-event` were left out to keep dependencies minimal | Logic is unit-tested. Key components get smoke tests. Responsive layout is visually verified |
 | T15 | Linting | ESLint flat config, as shipped with the Vite React template | Catches hook-rule and unused-code mistakes. Prettier is optional and deferred |
 | T16 | IDs | `crypto.randomUUID()` | Matches Supabase `uuid` primary keys |
-| T17 | Backend | **None until Phase 6** (Supabase: Auth, Postgres with Row-Level Security, Storage for uploads, Edge Functions for parsing). **Exception approved 12 Dec 2026 (Phase 6a):** Supabase Auth (Google) plus two tables, `profiles` and `feedback`. Planner data stays on the device | Per the brief. The data model is already multi-user-shaped. Accounts were pulled forward so friends can sign in and send feedback |
+| T17 | Backend | **None until Phase 6** (Supabase: Auth, Postgres with Row-Level Security, Storage for uploads, Edge Functions for parsing). **Exception approved 12 Dec 2026 (Phase 6a):** Supabase Auth (Google) plus two tables, `profiles` and `feedback`. **Widened the same day (Phase 6b):** a `planners` table so each account's planner syncs between devices | Per the brief. The data model is already multi-user-shaped. Accounts were pulled forward so friends can sign in and send feedback; sync followed when the user found an exam added in one browser missing in another |
+| T19 | Sync | **Local-first, one JSON row per account.** Each device keeps its planner in `localStorage` and the account keeps one copy in `planners` (Row-Level Security: own row only). A sync downloads the online copy, merges item by item (`lib/plannerSync.js`: newer `updatedAt` wins, deletions remembered for 180 days, "Reset"/"Clear everything" recorded as `resetAt`), saves locally and uploads with a `revision` check, so a device never overwrites changes it hasn't seen. Runs on open, ~1.5 s after a change, on focus, when back online and every minute while visible (only a revision check when nothing changed). No new dependency | Works offline and with the existing service layer unchanged. One row keeps the SQL and Row-Level Security simple; per-table rows can come later if planners grow large. Realtime push was not needed for a personal planner |
 | T18 | Accounts | **`@supabase/supabase-js`** (MIT), imported only by `services/authService.js` and only with `import()`, so it costs nothing without a Supabase project. Google sign-in uses the PKCE redirect flow. Without `VITE_SUPABASE_URL` the app runs exactly as before | The official client handles the OAuth redirect, token refresh and Row-Level Security headers; writing that by hand would be far more than 30 lines |
 
 **Runtime requirement:** Node.js **22.22 or newer** (React Router 8 requires it).
@@ -128,7 +129,7 @@ Every entity carries `id` (UUID), `userId`, `createdAt` and `updatedAt` from day
         │  async calls
  Services (tasksService, habitsService, xpService …)
         │
- Repository: localStorage now → Supabase in Phase 6
+ Repository: localStorage, kept in sync with the account's copy in Supabase (syncService)
 
  lib/ (pure domain logic: XP, levels, streaks, dates, scheduling), used by every layer above
 ```
@@ -143,8 +144,11 @@ Rules:
 Toast → AccountProvider → AccountGate → AppDataProvider → AppRouter
           │ authService (Supabase Auth, lazy)      ↑ opens only when signed in and set up
           │ accountService (profiles, feedback)
-          └ storage.selectStorageAccount(id): planner kept per account under satsops:v1:<id>
+          ├ storage.selectStorageAccount(id): planner kept per account under satsops:v1:<id>
+          └ syncService.startSync(id): keeps that planner and the account's `planners` row the same
 ```
+
+**Sync (Phase 6b).** `openWorkspace` starts the sync before the app opens: on a device with no planner it brings the account's copy (no setup form); with one, it waits up to 2 s for the first sync. After that, `updateDb` stamps each change and notes deletions (`recordChanges`), `syncService` uploads about 1.5 s later and pulls on focus, visibility, `online` and every minute. When a sync changes the local copy, `AppDataProvider` reloads it (`watchPlannerChanges`, which also catches changes from another tab). `cloudPlannerService` is the only module that reads or writes `planners`.
 
 The gate shows the sign-in screen, then the setup screen the first time, then the app. The router is created only after the gate opens, so it starts from the cleaned address (Supabase's `?code=` removed).
 
@@ -202,7 +206,7 @@ satsops/
     │   │                         # useCalendarShortcuts, useCalendarData, components/ (toolbar,
     │   │                         # week strip, day agenda, summary, week grid, week list, month grid)
     │   ├── timetable/            # TimetablePage, components/ (EventsList, WeeklyTimetable)
-    │   ├── settings/             # SettingsPage (account card, sign out, clear everything)
+    │   ├── settings/             # SettingsPage (account card, sync row with Sync now, sign out, clear everything)
     │   ├── account/              # AccountGate, SignInScreen, OnboardingScreen, components/
     │   │                         # (AccountScreenLayout, GoogleLogo, PlannerPreview)
     │   └── shared/               # PlannedPage, NotFoundPage, RouteErrorPage
@@ -211,14 +215,16 @@ satsops/
     ├── services/                 # storage (localStorage), entity, appData (+ migrations), tasks,
     │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy),
     │                             # documentService (picks a reader per file; pdfjs-dist, lazy),
-    │                             # authService (Supabase Auth, lazy), accountService (profiles, feedback)
+    │                             # authService (Supabase Auth, lazy), accountService (profiles, feedback),
+    │                             # cloudPlannerService (planners row), syncService (keeps both copies the same)
     ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
     ├── hooks/                    # useNow, usePageTitle, useMediaQuery, useSwipe
     ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
     │                             # schedule, calendar, dashboard, sky, timetable, capture, goals,
     │                             # achievements, cn;
     │                             # file readers (csv, zip, officeXml, xlsx, docx, pdfLayout),
-    │                             # timetableImport, importDiff, ruledLines; account, feedback
+    │                             # timetableImport, importDiff, ruledLines, imageInk, tableGrid;
+    │                             # account, feedback, plannerSync, syncStatus
     └── test/                     # setup.js, renderApp.jsx, fakeToday.js, addMenu.js, dashboard.js, fixtures/
 ```
 
@@ -292,7 +298,7 @@ satsops/
 | **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add menu and Add from a file) done 12 Dec 2026; 3c step 1 (simpler dashboard and sky) done 12 Dec 2026; step 2 (Plan my day) next |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
-| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (live and confirmed on a phone). Cloud sync of planner data still planned |
+| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (live and confirmed on a phone). **6b** 12 Dec 2026: planner sync between devices. Profile editing still planned |
 | 7 | Smart Capture v2: AI extraction via a server function for messy photos, scans and handwriting, behind the same review step (file import itself moved to Phase 3) | Planned |
 | 8 | Notifications (in-app, then browser push) and weekly productivity reports | Planned |
 | 9 | Apps: installable web app (PWA, works offline), later App Store and Play Store builds from the same code (Capacitor) | Future. Deferred by the user on 11 Dec 2026 to focus on features |
@@ -360,6 +366,12 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | Without Supabase | With no `VITE_SUPABASE_URL`, nothing changes: no sign-in, sample data, no feedback button, and the Supabase code is never downloaded |
 
 **Dependency approved:** `@supabase/supabase-js` (MIT), loaded lazily in its own chunk.
+
+### Phase 6b definition of done
+- ✅ Lint, 434 tests and the build pass.
+- ✅ Unit tests for the merge (newer edit wins, deletions, resets, clocks that are behind, every device ending identical), the change recorder, the sync service against an in-memory online copy (first sync, combining, conflicts, offline, missing table, newer app, stopping), and integration tests for the account flow and the Settings sync row.
+- ✅ Checked in Chromium with the real Supabase library against a stand-in project shared by two browser profiles, from `/SatsOps/`: the reported bug (an exam added in one browser) reaches the other; adding, deleting, offline changes, Clear everything and the theme follow; a missing table leaves the app working; no console errors or horizontal overflow at 390, 820 and 1440px, light and dark.
+- ⏳ The user runs `supabase/schema.sql` again in the SQL Editor to create `planners`, then confirms on two real browsers.
 
 ### Phase 3c step 1 definition of done (all met ✅)
 - ✅ Lint, 331 tests and the build pass.
@@ -487,6 +499,17 @@ Requested by the user before 3c: a link to share with friends that asks them to 
   - **Drifting aurora** behind every page (`SkyBackdrop`): three soft lights in the period's colours that drift slowly, over the existing gradients and grain.
   - All motion (clouds, stars, aurora) runs only when the device allows motion. Pure CSS and SVG, no images and no new packages. 333 tests; main bundle 184 KB gzipped.
 
+### Phase 6b: planner sync between devices (12 Dec 2026)
+Reported by the user: an exam added in one browser did not appear in another browser signed in to the same account, because each planner was kept only in the browser that made it.
+- **One planner per account, everywhere:** a new `planners` table (one row per account, Row-Level Security: own row only, `revision` for safe concurrent saves) in `supabase/schema.sql`; `services/cloudPlannerService.js` reads and writes it.
+- **Merge rules** (`lib/plannerSync.js`, pure): items are combined by id; the newer `updatedAt` wins (the online copy on a tie); a deleted item is remembered (`deletions`, 180 days) so it isn't brought back unless edited later; Reset and Clear everything set `resetAt`, so other devices drop what they had before. Local changes always get a stamp newer than the version they replace, even when a device's clock is behind. Every device ends with the same planner.
+- **Change recording:** `storage.updateDb` compares before and after each change and stamps it (`recordChanges`); writes are announced to `watchDbWrites` listeners with their origin (`app` or `sync`).
+- **Sync service** (`services/syncService.js`): first sync when the workspace opens (a new device gets the account's planner straight away, with a "Welcome back" note and no setup form); uploads about 1.5 s after a change; checks on focus, when the page is shown, when back online and every minute while visible, asking only for the revision when nothing changed; retries on a conflict; sends waiting changes before Sign out; never overwrites an online copy saved by a newer version; keeps working locally when offline or when the table is missing.
+- **Schema v4:** adds `deletions` and `resetAt` (migration step 3). Older pages still open refuse v4 data and ask for a reload.
+- **Settings:** a Sync row ("Synced just now", "Offline", "Not switched on", "Update needed" with Reload page, or the error) with a working **Sync now**; Reset and Clear everything warn that they apply on every device. Other tabs of the same browser reload too (`storage` event).
+- **Privacy policy and setup guide** updated: planners are stored in the account, the owner can see them, Clear everything empties them everywhere, and how to turn sync on.
+- **Quality checks:** 434 tests; a two-browser check in Chromium against a stand-in Supabase (see the definition of done in §7).
+
 ### Phase 6a: Google sign-in, setup and feedback (12 Dec 2026)
 - **Account gate:** `AccountProvider` (state/) restores the Supabase session, listens for sign-in changes and exposes `signIn`, `signOut`, `openWorkspace`, `createPlanner` and `sendFeedback` through `useAccount()`. `AccountGate` shows a splash, the sign-in screen, the setup screen or the app. `AppRouter` creates the router only once the gate opens.
 - **Sign-in screen:** "Plan your week. Level up your days.", Continue with Google (with a spinner while Google opens; "Continue as <name>" for the person who last signed in on this device), what SatsOps does, a privacy note and, on desktop, a preview of the Today card.
@@ -508,7 +531,9 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 
 ## 9. Pending work and open questions
 
-- [ ] Phase 6: sync each account's planner to Postgres so it follows the person between devices; today it stays on the device where it was made. Then profile editing in Settings (the setup answers are fixed until then).
+- [ ] **Run the sync SQL:** the `planners` table must be created in Supabase (`supabase/schema.sql`, safe to run again). Until then Settings → Sync says "Not switched on" and each planner stays in its browser.
+- [ ] Sync limits to keep in mind: the same item edited on two devices while both are offline keeps the newer edit; a habit ticked on two offline devices for different days keeps one log (XP for both stays); devices with a badly wrong clock can lose a tie; deletions are remembered for 180 days; other devices update on focus or within a minute, not instantly (Supabase Realtime could push changes later); the owner can see planners in the dashboard (stated in the privacy policy).
+- [ ] Phase 6: profile editing in Settings (the setup answers are fixed until then).
 - [ ] Free Supabase projects pause after 7 days without use; restore from the dashboard, or move to a paid plan before a wider launch.
 
 - [ ] **Two-photo exam import** (approved 12 Dec 2026, next): several photos at once in one upload box; a photo of the subject list fills a "Your subjects" box (add or remove subjects); exams in the date sheet are matched to those subjects, so only yours are ticked. Free and on the device, no AI. Until then a full date sheet gives every exam, and the ones that aren't yours have to be unticked.
@@ -544,3 +569,4 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | 2026-12-12 | Fix, reported by the user: a registered person had to repeat Google's account list and the setup form on every new device. Returning accounts now get their planner from the saved profile with a "Welcome back" note, Google's account list is no longer forced, and the sign-in screen offers "Continue as <name>" (email passed to Google as `login_hint`) plus "Use another Google account". 348 tests. |
 | 2026-12-12 | Fix, reported by the user: Add from a photo failed with "Failed to fetch dynamically imported module" on a page opened before the latest deploy (each deploy renames the reader's code file). The dialog now explains it and offers Reload page; after any failed read the photo stays in the box with Try again. 351 tests. |
 | 2026-12-12 | The user asked whether reading photos needs AI. Answer: a free version without AI first, an AI option later in Phase 7. Fix, reported by the user with a screenshot: an exam date sheet photo came out jumbled. Photos of ruled tables are now read cell by cell (`lib/tableGrid.js`, `lib/imageInk.js`: adaptive ink, tilt correction, even lighting) and exam grids become one timed exam per slot (`readExamGrid`). 376 tests. |
+| 2026-12-12 | Fix, reported by the user: an exam added in one browser was missing in another browser with the same account (planners were kept per browser). The user approved cloud sync (Phase 6b): `planners` table with Row-Level Security, item-by-item merge with deletions and resets (`lib/plannerSync.js`), `syncService` (on open, after changes, on focus, offline-safe), Settings sync row with Sync now, schema v4, privacy policy and setup guide updated. Needs `schema.sql` run once in Supabase. 434 tests. |
