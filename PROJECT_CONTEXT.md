@@ -298,7 +298,7 @@ satsops/
 | **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add menu and Add from a file) done 12 Dec 2026; 3c step 1 (simpler dashboard and sky) done 12 Dec 2026; step 2 (Plan my day) next |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
-| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (live and confirmed on a phone). **6b** 12 Dec 2026: planner sync between devices. Profile editing still planned |
+| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (live and confirmed on a phone). **6b** 12 Dec 2026: planner sync between devices (live, confirmed by the user on two browsers). Profile editing still planned |
 | 7 | Smart Capture v2: AI extraction via a server function for messy photos, scans and handwriting, behind the same review step (file import itself moved to Phase 3) | Planned |
 | 8 | Notifications (in-app, then browser push) and weekly productivity reports | Planned |
 | 9 | Apps: installable web app (PWA, works offline), later App Store and Play Store builds from the same code (Capacitor) | Future. Deferred by the user on 11 Dec 2026 to focus on features |
@@ -367,11 +367,11 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 
 **Dependency approved:** `@supabase/supabase-js` (MIT), loaded lazily in its own chunk.
 
-### Phase 6b definition of done
+### Phase 6b definition of done (all met ✅)
 - ✅ Lint, 434 tests and the build pass.
 - ✅ Unit tests for the merge (newer edit wins, deletions, resets, clocks that are behind, every device ending identical), the change recorder, the sync service against an in-memory online copy (first sync, combining, conflicts, offline, missing table, newer app, stopping), and integration tests for the account flow and the Settings sync row.
 - ✅ Checked in Chromium with the real Supabase library against a stand-in project shared by two browser profiles, from `/SatsOps/`: the reported bug (an exam added in one browser) reaches the other; adding, deleting, offline changes, Clear everything and the theme follow; a missing table leaves the app working; no console errors or horizontal overflow at 390, 820 and 1440px, light and dark.
-- ⏳ The user runs `supabase/schema.sql` again in the SQL Editor to create `planners`, then confirms on two real browsers.
+- ✅ The user ran `supabase/schema.sql` in the SQL Editor to create `planners`, and confirmed Settings → Sync shows "Synced" in both of their browsers (12 Dec 2026).
 
 ### Phase 3c step 1 definition of done (all met ✅)
 - ✅ Lint, 331 tests and the build pass.
@@ -531,7 +531,6 @@ Reported by the user: an exam added in one browser did not appear in another bro
 
 ## 9. Pending work and open questions
 
-- [ ] **Run the sync SQL:** the `planners` table must be created in Supabase (`supabase/schema.sql`, safe to run again). Until then Settings → Sync says "Not switched on" and each planner stays in its browser.
 - [ ] Sync limits to keep in mind: the same item edited on two devices while both are offline keeps the newer edit; a habit ticked on two offline devices for different days keeps one log (XP for both stays); devices with a badly wrong clock can lose a tie; deletions are remembered for 180 days; other devices update on focus or within a minute, not instantly (Supabase Realtime could push changes later); the owner can see planners in the dashboard (stated in the privacy policy).
 - [ ] Phase 6: profile editing in Settings (the setup answers are fixed until then).
 - [ ] Free Supabase projects pause after 7 days without use; restore from the dashboard, or move to a paid plan before a wider launch.
@@ -570,3 +569,4 @@ Reported by the user: an exam added in one browser did not appear in another bro
 | 2026-12-12 | Fix, reported by the user: Add from a photo failed with "Failed to fetch dynamically imported module" on a page opened before the latest deploy (each deploy renames the reader's code file). The dialog now explains it and offers Reload page; after any failed read the photo stays in the box with Try again. 351 tests. |
 | 2026-12-12 | The user asked whether reading photos needs AI. Answer: a free version without AI first, an AI option later in Phase 7. Fix, reported by the user with a screenshot: an exam date sheet photo came out jumbled. Photos of ruled tables are now read cell by cell (`lib/tableGrid.js`, `lib/imageInk.js`: adaptive ink, tilt correction, even lighting) and exam grids become one timed exam per slot (`readExamGrid`). 376 tests. |
 | 2026-12-12 | Fix, reported by the user: an exam added in one browser was missing in another browser with the same account (planners were kept per browser). The user approved cloud sync (Phase 6b): `planners` table with Row-Level Security, item-by-item merge with deletions and resets (`lib/plannerSync.js`), `syncService` (on open, after changes, on focus, offline-safe), Settings sync row with Sync now, schema v4, privacy policy and setup guide updated. Needs `schema.sql` run once in Supabase. 434 tests. |
+| 2026-12-12 | The user ran the sync SQL in Supabase and confirmed both browsers show "Synced". Phase 6b is done. |
