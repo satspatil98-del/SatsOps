@@ -1,0 +1,139 @@
+# Setting up Google sign-in and feedback
+
+This guide turns on **Continue with Google** and **Send feedback** for the live link. It takes about 15 minutes in two websites: Supabase, which stores accounts and feedback, and Google Cloud, which provides the Google sign-in. Both are free at this size.
+
+Until it is done, the live app works as before: no sign-in, sample data, everything kept in the browser.
+
+**What you will hand over at the end:** two values, the **Project URL** and the **publishable key**. Both are public by design: they ship inside the web page, and the database rules (Row-Level Security) decide what anyone can read or write.
+
+**Never share or commit:** the Supabase `service_role` / secret key, the database password, or the Google **client secret**. The client secret goes only into Supabase (step 3).
+
+---
+
+## 1. Create the Supabase project
+
+1. Go to [supabase.com](https://supabase.com) and sign in (Continue with GitHub is quickest).
+2. **New project.**
+   - **Name:** `SatsOps`
+   - **Database password:** generate one and keep it in your password manager. You won't need it for this.
+   - **Region:** South Asia (Mumbai), closest to your friends.
+   - Plan: Free.
+3. Wait a minute or two while it sets up.
+
+## 2. Copy the callback address
+
+1. In the project, open **Authentication → Sign In / Providers**.
+2. Click **Google**. Don't switch it on yet.
+3. Copy the **Callback URL (for OAuth)**. It looks like `https://abcdefghijkl.supabase.co/auth/v1/callback`. You need it in the next step.
+
+Leave this tab open.
+
+## 3. Create the Google sign-in client
+
+In a new tab, go to [console.cloud.google.com](https://console.cloud.google.com) and sign in with your Google account.
+
+**a. Project**
+1. Click the project picker at the top → **New project** → name it `SatsOps` → **Create**. Make sure it is selected.
+
+**b. Consent screen (what your friends see)**
+1. Search the top bar for **Google Auth Platform** and open it → **Get started**.
+2. **App name:** `SatsOps`. **User support email:** your email. **Next.**
+3. **Audience:** External. **Next.**
+4. **Contact information:** your email. **Next**, tick the agreement, **Create**.
+5. Don't upload a logo: a logo makes Google review the app first, which can take days.
+
+**c. Let anyone with a Google account sign in**
+1. Open **Audience** → under Publishing status, **Publish app** → **Confirm**. It should now say **In production**.
+   Left in "Testing", only people you list by email could sign in.
+   SatsOps asks only for name, email and profile picture, so Google doesn't need to verify it.
+
+**d. Scopes**
+1. Open **Data Access** → **Add or remove scopes**.
+2. Tick `.../auth/userinfo.email`, `.../auth/userinfo.profile` and `openid` → **Update** → **Save**.
+
+**e. The client**
+1. Open **Clients** → **Create client**.
+2. **Application type:** Web application. **Name:** `SatsOps web`.
+3. **Authorized JavaScript origins** → Add URI: `https://satspatil98-del.github.io`
+   (Optional, only for running the app on your own computer: `http://localhost:5173`.)
+4. **Authorized redirect URIs** → Add URI: paste the Supabase callback URL from step 2.
+5. **Create.** Copy the **Client ID** and the **Client secret** straight away (or download the JSON). Google may not show the secret again; if you lose it, add a new secret to the same client.
+
+## 4. Switch on Google in Supabase
+
+Back in the Supabase tab (**Authentication → Sign In / Providers → Google**):
+
+1. Turn on **Enable Sign in with Google**.
+2. **Client IDs:** paste the Client ID. **Client Secret:** paste the client secret.
+3. **Save.**
+
+## 5. Tell Supabase where the app lives
+
+**Authentication → URL Configuration:**
+
+1. **Site URL:** `https://satspatil98-del.github.io/SatsOps/` → **Save changes**.
+2. **Redirect URLs → Add URL:** `https://satspatil98-del.github.io/SatsOps/**` → **Save URLs**.
+   (Optional, for your own computer: `http://localhost:5173/**`.)
+
+The `**` lets sign-in return to whichever page someone opened, for example a shared link to `/SatsOps/schedule`.
+
+## 6. Create the tables
+
+1. Open **SQL Editor** → **New query**.
+2. Open [`supabase/schema.sql`](../supabase/schema.sql) in this repository, copy all of it, paste it in and click **Run**. It should say "Success. No rows returned".
+
+This creates two tables, `profiles` and `feedback`, and the rules that protect them: each person can read and change only their own profile, and can send feedback but never read anyone else's. You, as the project owner, see everything in the dashboard. Running it again is safe.
+
+## 7. Send the two values
+
+1. Click **Connect** at the top of the project (or **Project Settings → Data API**) and copy the **Project URL**: `https://abcdefghijkl.supabase.co`.
+2. **Project Settings → API Keys:** copy the **Publishable key** (starts with `sb_publishable_`). If you only see the older tab, the **anon public** key works too.
+
+Send both in the chat. They go into the deploy settings, the next push turns sign-in on, and you test it on your phone.
+
+If you'd rather add them yourself: on GitHub, open the repository's **Settings → Secrets and variables → Actions → Variables** tab and add two **repository variables**, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Then **Actions → Deploy to GitHub Pages → Run workflow**.
+
+---
+
+## What your friends will see
+
+1. They open the link and see **Continue with Google**.
+2. Google asks them to choose an account. The screen says *"to continue to abcdefghijkl.supabase.co"*: that is your Supabase address. A custom domain would change it, but that is a paid add-on and not needed for a preview.
+3. A short setup screen: name (filled in from Google), what they do, their course or role, when their day starts and ends, and whether to start empty or explore with sample data.
+4. Their planner. **Send feedback** is in the sidebar and in Settings.
+
+Each person's planner stays on their own phone or laptop for now. Syncing it between devices comes later in Phase 6.
+
+## Reading sign-ups and feedback
+
+- **Who signed up:** Supabase → **Table Editor → profiles** (name, email, occupation, course or role, day hours, when they last opened the app). **Authentication → Users** lists every Google account that signed in.
+- **Feedback:** **Table Editor → feedback** (rating 1–5, comment, page, device, app version).
+- **Feedback with names:** in the **SQL Editor**, run:
+  ```sql
+  select f.created_at, p.name, p.email, f.rating, f.message, f.page, f.device
+  from public.feedback f join public.profiles p on p.id = f.user_id
+  order by f.created_at desc;
+  ```
+  Use the download button under the results to get a CSV for Excel or Google Sheets.
+
+## If something goes wrong
+
+| What you see | What to check |
+|---|---|
+| Google says **Error 400: redirect_uri_mismatch** | Step 3e: the redirect URI must be exactly the Supabase callback URL, with no extra spaces or slash |
+| Google says **Access blocked** or the app is "in testing" | Step 3c: Publish app, so it says In production |
+| SatsOps says "Google sign-in isn't set up correctly yet" | Step 4 (Google switched on and saved) and step 5 (Site URL and Redirect URL) |
+| After choosing an account you land on the Supabase page or a blank page | Step 5: the Redirect URL must end in `/SatsOps/**` |
+| Setup screen says it couldn't save | Step 6: run `schema.sql` |
+| Sign-in stopped working after a quiet week | Free Supabase projects pause after 7 days without use. Open the project in Supabase and click **Restore** |
+
+## For developers: running with sign-in locally
+
+Create `.env.local` (git-ignored) in the project folder:
+
+```bash
+VITE_SUPABASE_URL=https://abcdefghijkl.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Add `http://localhost:5173` to the Google client's JavaScript origins and `http://localhost:5173/**` to Supabase's Redirect URLs, then `npm run dev`. Without the file, the app runs without sign-in.

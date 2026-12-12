@@ -1,6 +1,6 @@
 # SatsOps: Project Context
 
-> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. One Add menu on every planning page lets you type an item in, read it from a photo, or read it from a PDF, Excel, Word or CSV file, and re-uploading a newer file shows what changed. Next is 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
+> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. Before 3c, at the user's request, **Phase 6a (Google sign-in, a setup screen and feedback)** was pulled forward so friends can try a shareable link: it is built and tested, and switches on once the Supabase project exists (`docs/accounts-setup.md`). Next is 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
 > **Last updated:** 12 December 2026
 
 This document is the single source of truth for *what* SatsOps is, *why* it is built the way it is, and *where* it stands. Update it at the end of every feature (see `CLAUDE.md`).
@@ -110,7 +110,8 @@ Every entity carries `id` (UUID), `userId`, `createdAt` and `updatedAt` from day
 | T14 | Testing | **Vitest** + **React Testing Library** (+ `@testing-library/dom`) + **jsdom** (dev only), plus headless-browser screenshots at three breakpoints. `jest-dom` and `user-event` were left out to keep dependencies minimal | Logic is unit-tested. Key components get smoke tests. Responsive layout is visually verified |
 | T15 | Linting | ESLint flat config, as shipped with the Vite React template | Catches hook-rule and unused-code mistakes. Prettier is optional and deferred |
 | T16 | IDs | `crypto.randomUUID()` | Matches Supabase `uuid` primary keys |
-| T17 | Backend | **None until Phase 6** (Supabase: Auth, Postgres with Row-Level Security, Storage for uploads, Edge Functions for parsing) | Per the brief. The data model is already multi-user-shaped |
+| T17 | Backend | **None until Phase 6** (Supabase: Auth, Postgres with Row-Level Security, Storage for uploads, Edge Functions for parsing). **Exception approved 12 Dec 2026 (Phase 6a):** Supabase Auth (Google) plus two tables, `profiles` and `feedback`. Planner data stays on the device | Per the brief. The data model is already multi-user-shaped. Accounts were pulled forward so friends can sign in and send feedback |
+| T18 | Accounts | **`@supabase/supabase-js`** (MIT), imported only by `services/authService.js` and only with `import()`, so it costs nothing without a Supabase project. Google sign-in uses the PKCE redirect flow. Without `VITE_SUPABASE_URL` the app runs exactly as before | The official client handles the OAuth redirect, token refresh and Row-Level Security headers; writing that by hand would be far more than 30 lines |
 
 **Runtime requirement:** Node.js **22.22 or newer** (React Router 8 requires it).
 
@@ -136,33 +137,51 @@ Rules:
 - Components never touch `localStorage` (or, later, Supabase) directly. They go through hooks, then services.
 - Domain rules (XP amounts, level curve, streak maths) live only in `src/lib/`.
 
+**Accounts (Phase 6a).** `AccountProvider` and `AccountGate` sit above `AppDataProvider`:
+
+```
+Toast → AccountProvider → AccountGate → AppDataProvider → AppRouter
+          │ authService (Supabase Auth, lazy)      ↑ opens only when signed in and set up
+          │ accountService (profiles, feedback)
+          └ storage.selectStorageAccount(id): planner kept per account under satsops:v1:<id>
+```
+
+The gate shows the sign-in screen, then the setup screen the first time, then the app. The router is created only after the gate opens, so it starts from the cleaned address (Supabase's `?code=` removed).
+
 ### 4.2 Folder structure (as built)
 
 ```
 satsops/
-├── index.html                    # Theme script prevents a light/dark flash
+├── index.html                    # Theme script prevents a light/dark flash; link-preview tags
 ├── package.json                  # Node ≥ 22.22
 ├── vite.config.js                # Vite + React + Tailwind + Vitest config
 ├── eslint.config.js
 ├── CLAUDE.md · PROJECT_CONTEXT.md · README.md
 ├── .github/workflows/deploy.yml  # Lint + test + build, then publish to GitHub Pages
 ├── docs/screenshots/             # Reference screenshots of the current UI
+├── docs/accounts-setup.md        # Supabase + Google sign-in setup, step by step
+├── supabase/schema.sql           # profiles + feedback tables and their Row-Level Security
 ├── public/
 │   ├── favicon.svg
+│   ├── og-image.png              # 1200×630 link-preview card (WhatsApp, LinkedIn …)
 │   ├── samples/                  # exam-email.png ("Try a sample email") and
 │   │                             # mba-timetable.xlsx ("Try a sample timetable")
 │   └── ocr/                      # OCR worker, WASM core and English data (copied by
 │                                 # scripts/copy-ocr-assets.mjs before dev/build; git-ignored)
 ├── scripts/copy-ocr-assets.mjs
 └── src/
-    ├── main.jsx                  # Providers + createBrowserRouter
+    ├── main.jsx                  # Providers: Toast → Account → AccountGate → AppData → AppRouter
+    ├── AppRouter.jsx             # Creates the browser router once the account gate opens
     ├── routes.jsx                # Route tree (shared by app and tests)
     ├── index.css                 # Tailwind, theme tokens, keyframes
     ├── app.test.jsx              # Integration tests (routing + interactions)
     ├── config/navigation.js      # Nav items + planned-feature copy per page
+    ├── config/supabase.js        # Supabase URL, publishable key and app version from env
     ├── components/
     │   ├── layout/               # AppShell, Sidebar, NavItemLink, MobileTopBar, MobileDrawer,
-    │   │                         # SidebarUserCard, ThemeToggle, PageHeader, BrandMark, AppStatusScreen
+    │   │                         # SidebarUserCard, ThemeToggle, PageHeader, BrandMark, AppStatusScreen,
+    │   │                         # SplashScreen
+    │   ├── feedback/             # FeedbackButton (sidebar), FeedbackDialog, RatingInput
     │   ├── ui/                   # Button, IconButton, Card, CardLink, Badge, ProgressBar,
     │   │                         # ProgressRing, StatTile, SegmentedControl, MenuButton, Avatar, EmptyState,
     │   │                         # Dialog, ConfirmDialog, FormControls (Field, TextInput, TextArea,
@@ -181,18 +200,22 @@ satsops/
     │   │                         # useCalendarShortcuts, useCalendarData, components/ (toolbar,
     │   │                         # week strip, day agenda, summary, week grid, week list, month grid)
     │   ├── timetable/            # TimetablePage, components/ (EventsList, WeeklyTimetable)
-    │   ├── settings/             # SettingsPage
+    │   ├── settings/             # SettingsPage (account card, sign out, clear everything)
+    │   ├── account/              # AccountGate, SignInScreen, OnboardingScreen, components/
+    │   │                         # (AccountScreenLayout, GoogleLogo, PlannerPreview)
     │   └── shared/               # PlannedPage, NotFoundPage, RouteErrorPage
-    ├── state/                    # AppDataProvider, appReducer, appDataContext, hooks, useThemeClass
+    ├── state/                    # AppDataProvider, appReducer, appDataContext, AccountProvider,
+    │                             # accountContext, hooks, useThemeClass
     ├── services/                 # storage (localStorage), entity, appData (+ migrations), tasks,
     │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy),
-    │                             # documentService (picks a reader per file; pdfjs-dist, lazy)
+    │                             # documentService (picks a reader per file; pdfjs-dist, lazy),
+    │                             # authService (Supabase Auth, lazy), accountService (profiles, feedback)
     ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
     ├── hooks/                    # useNow, usePageTitle, useMediaQuery, useSwipe
     ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
     │                             # schedule, calendar, timetable, capture, goals, achievements, cn;
     │                             # file readers (csv, zip, officeXml, xlsx, docx, pdfLayout),
-    │                             # timetableImport, importDiff, ruledLines
+    │                             # timetableImport, importDiff, ruledLines; account, feedback
     └── test/                     # setup.js, renderApp.jsx, fakeToday.js, addMenu.js, fixtures/
 ```
 
@@ -266,7 +289,7 @@ satsops/
 | **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add menu and Add from a file) done 12 Dec 2026; 3c next |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
-| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | Planned |
+| 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (built; live once the Supabase keys are added). Cloud sync of planner data still planned |
 | 7 | Smart Capture v2: AI extraction via a server function for messy photos, scans and handwriting, behind the same review step (file import itself moved to Phase 3) | Planned |
 | 8 | Notifications (in-app, then browser push) and weekly productivity reports | Planned |
 | 9 | Apps: installable web app (PWA, works offline), later App Store and Play Store builds from the same code (Capacitor) | Future. Deferred by the user on 11 Dec 2026 to focus on features |
@@ -316,6 +339,31 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Share card:** a clean "My week" image to save or share on WhatsApp or Instagram stories, drawn in-house.
 
 **New dependency to approve:** `pdfjs-dist` only. Everything else is in-house, following the dependency policy.
+
+### Phase 6a: accounts and feedback (approved 12 Dec 2026), as built
+
+Requested by the user before 3c: a link to share with friends that asks them to sign in with Google, collects a few details and creates their own account, plus a way for them to send feedback.
+
+| Part | How it works |
+|---|---|
+| Sign-in | **Continue with Google** through Supabase Auth (free plan), PKCE redirect flow. Sign-in returns to the page the link pointed to. Cancelled or failed sign-ins show a plain message and a retry |
+| Setup screen | Shown the first time: name (filled in from Google), what you do (student, professional, freelancer, other), course or role, when your day starts and ends, and how to start: **Start fresh**, **Explore with sample data** or, if this browser already has a planner, **Keep what's on this device** |
+| Storage | The profile goes to the `profiles` table. Each account's planner is kept on the device under its own key (`satsops:v1:<id>`), so two people on one laptop don't see each other's tasks. Cloud sync comes later in Phase 6 |
+| Feedback | **Send feedback** in the sidebar and in Settings: a 1–5 rating and an optional comment, sent with the page, device type and app version to the `feedback` table |
+| Settings | Account card with Sign out; **Clear everything** empties the planner but keeps the profile and theme |
+| Security | Row-Level Security: people read and change only their own profile and can send feedback but not read it. Only the publishable key ships in the page; the `service_role` key and Google client secret never touch the repository |
+| Link preview | Open Graph tags and a 1200×630 card, so the link shows a proper preview on WhatsApp and LinkedIn |
+| Without Supabase | With no `VITE_SUPABASE_URL`, nothing changes: no sign-in, sample data, no feedback button, and the Supabase code is never downloaded |
+
+**Dependency approved:** `@supabase/supabase-js` (MIT), loaded lazily in its own chunk.
+
+### Phase 6a definition of done
+- ✅ Lint, 299 tests and the build pass.
+- ✅ Sign-in, the setup screen (all three ways to start), returning visits, sign-out, Clear everything and feedback have integration tests, with the Supabase services mocked.
+- ✅ The whole flow works end to end in Chromium against a stubbed Supabase, from the `/SatsOps/` sub-path, at 390, 820 and 1440px in light and dark themes, with no console errors and no horizontal overflow. The requests sent (PKCE token exchange, profile upsert, feedback insert, sign-out) were checked.
+- ✅ A build without Supabase settings behaves exactly as before and loads no Supabase code.
+- ⏳ The Supabase project and Google client exist (`docs/accounts-setup.md`) and the keys are in the deploy settings.
+- ⏳ Real Google sign-in checked by the user on a phone from the live link.
 
 ### Phase 3b definition of done (all met ✅)
 - Lint, 258 tests and the build pass.
@@ -408,7 +456,22 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Samples:** "Try a sample timetable" (`public/samples/mba-timetable.xlsx`) next to "Try a sample email".
 - **Quality checks:** 258 tests (unit tests for every reader, timetable recognition and the comparison; integration tests for the Add menu, photo and file imports, a re-upload with changes and removals, and unreadable files). Checked in Chromium with a text PDF, a scanned PDF, a timetable photo and the sample Excel, Word and CSV files, also under `/SatsOps/`. PDF.js loads in its own chunk (444 KB) only when needed; the main bundle is 172 KB gzipped.
 
+### Phase 6a: Google sign-in, setup and feedback (12 Dec 2026)
+- **Account gate:** `AccountProvider` (state/) restores the Supabase session, listens for sign-in changes and exposes `signIn`, `signOut`, `openWorkspace`, `createPlanner` and `sendFeedback` through `useAccount()`. `AccountGate` shows a splash, the sign-in screen, the setup screen or the app. `AppRouter` creates the router only once the gate opens.
+- **Sign-in screen:** "Plan your week. Level up your days.", Continue with Google (with a spinner while Google opens), what SatsOps does, a privacy note and, on desktop, a preview of the Today card.
+- **Setup screen:** name, occupation, course or role, day start and end, and how to start (fresh, sample data, or keep this device's planner, which moves the old planner into the account). Validation lives in `lib/account.js`; invalid fields are focused and explained. Returning on a new device pre-fills the saved profile.
+- **Per-account storage:** `services/storage.js` keeps one planner per account (`satsops:v1:<id>`) and a separate theme hint (`satsops:theme`) that `index.html` reads before the first paint.
+- **Feedback:** `components/feedback/` (button, dialog, star rating). Validation and the row shape live in `lib/feedback.js`.
+- **Settings:** account card (avatar, name, email, Sign out, Send feedback), Clear everything (with a confirmation), and copy that explains where data is kept. The dashboard's Habits and Goals cards now show an empty state for a fresh planner.
+- **Database:** `supabase/schema.sql` creates `profiles` and `feedback` with check constraints and Row-Level Security; `docs/accounts-setup.md` walks through Supabase and Google Cloud step by step.
+- **Sharing:** link-preview tags and `public/og-image.png`; the deploy workflow passes the site address, the commit id (shown as the app version in feedback) and the Supabase settings to the build.
+- **Quality checks:** 299 tests (unit tests for account and feedback rules and per-account storage; 15 integration tests for the whole account flow; a test that a build without Supabase shows no account controls). Checked end to end in Chromium against a stubbed Supabase, also under `/SatsOps/`. The Supabase client loads in its own chunk (219 KB raw) only when sign-in is on; the main bundle is 182 KB gzipped.
+
 ## 9. Pending work and open questions
+
+- [ ] **Phase 6a go-live:** the user creates the Supabase project and Google client (`docs/accounts-setup.md`) and sends the Project URL and publishable key; then they go into the deploy settings and the user checks real Google sign-in on a phone. (The sandbox can't reach Supabase or Google, so the real sign-in has only been tested against a stub.)
+- [ ] Phase 6: sync each account's planner to Postgres so it follows the person between devices; today it stays on the device where it was made. Then profile editing in Settings (the setup answers are fixed until then).
+- [ ] Free Supabase projects pause after 7 days without use; restore from the dashboard, or move to a paid plan before a wider launch.
 
 - [ ] **Phase 3c: Plan my day, export and share card** (next, awaiting the go-ahead).
 - [ ] Add from a file reads English text only, and photos of handwritten or skewed timetables can still be misread; the review step catches this. A vision model in Phase 7 would help.
@@ -416,7 +479,7 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - [ ] Phase 5: automatic achievement unlocking. Phase 1 displays seeded unlocks only.
 - [ ] Phase 3c: replace the seeded schedule blocks (today only) with ones from Plan my day.
 - [ ] Phase 7: decide whether to keep in-browser OCR or move to a vision model via an Edge Function (better on photos of paper and handwriting).
-- [ ] Code-split routes: the main chunk is now 554 KB raw (172 KB gzipped), over Vite's 500 KB warning. React Router's route `lazy` would load each page on demand. OCR and PDF.js are already split out.
+- [ ] Code-split routes: the main chunk is now 587 KB raw (182 KB gzipped), over Vite's 500 KB warning. React Router's route `lazy` would load each page on demand. OCR, PDF.js and Supabase are already split out.
 - [ ] Linked revision tasks stay when their exam is deleted; the dialog says so. Revisit if users want them removed together.
 - [ ] Fixed events support `validFrom`/`validTo` in data but the dialog does not expose them yet (term start and end dates).
 
@@ -432,3 +495,4 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 | 2026-12-11 | Phase 3 scope expanded at the user's request: calendar views, Gen Z-friendly design, Add from file (PDF, Excel/CSV, Word, images) with update-by-reimport (moved from Phase 7), export and share card. Installable and store apps deferred to a new Phase 9. |
 | 2026-12-11 | Phase 3 plan approved. 3a built and verified: My Schedule calendar (day, week and month views, free time, URL state, swipe and keyboard shortcuts, editing from the calendar), `lib/calendar.js`, timetable dialogs moved to `components/timetable/`, arrow keys in `SegmentedControl`, 198 tests. |
 | 2026-12-12 | 3b scope widened at the user's request: one Add menu (type it in, photo, file) on every planning page. 3b built and verified: `pdfjs-dist` added (lazy), in-house Excel, Word and CSV readers, timetable recognition, re-upload comparison, table-border removal before OCR, schema v3 (`source`, `sourceFile`), 258 tests. |
+| 2026-12-12 | Phase 6a pulled forward before 3c at the user's request, so friends can try a shareable link. Built and verified: Google sign-in through Supabase (`@supabase/supabase-js` approved, lazy), setup screen, per-account storage on the device, feedback, Sign out and Clear everything, `profiles` and `feedback` tables with Row-Level Security, link preview, setup guide, 299 tests. Waiting for the Supabase keys to go live. |

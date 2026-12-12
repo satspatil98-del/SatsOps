@@ -2,7 +2,7 @@
 
 A personalised lifestyle-planning app for students, working professionals and freelancers. It brings fixed schedules, tasks, habits and goals into one daily plan, and adds a restrained XP and levelling system that rewards follow-through.
 
-**Live app:** https://satspatil98-del.github.io/SatsOps/ (sample data; anything you add stays in your own browser)
+**Live app:** https://satspatil98-del.github.io/SatsOps/ (share this link with friends; once sign-in is switched on, each person signs in with Google and gets their own planner)
 
 ![Dashboard](docs/screenshots/dashboard-desktop.png)
 
@@ -17,7 +17,11 @@ A personalised lifestyle-planning app for students, working professionals and fr
   - **Update by re-uploading:** upload the newer version of a timetable and SatsOps shows what is new, what changed ("Was: Fri 2:00 pm"), what is already saved and what was dropped. Nothing is saved until you confirm.
   - Everything is read in your browser; your files are never uploaded.
 - **Fixed Timetable:** your weekly classes and commitments, plus one-off exams and events with countdowns. Both feed the dashboard's schedule.
+- **Sign in with Google (early preview):** the shared link asks for a Google account, then a short setup (name, what you do, course or role, your day's hours) and whether to start empty or with sample data. Each account's planner is kept separately on the device; syncing between devices comes later.
+- **Send feedback:** a 1–5 rating and a comment, from the sidebar or Settings, straight to the project owner.
 - **My Schedule:** a calendar with day, week and month views. Classes, exams, events and planned tasks are colour-coded, free time between them is shown ("1h 55m free"), and the next exam counts down. Swipe between days on a phone, or use T, ←, → and D, W, M on a keyboard. Tap anything to edit it.
+
+![Sign in with Google](docs/screenshots/sign-in-desktop.png)
 
 ![My Schedule: week view](docs/screenshots/schedule-week-desktop.png)
 
@@ -48,12 +52,14 @@ npm run dev        # http://localhost:5173
 
 Data is stored in your browser's `localStorage`. To start over, use **Settings → Reset sample data**.
 
+Without Supabase settings the app runs without sign-in, as above. To switch on Google sign-in and feedback, follow [`docs/accounts-setup.md`](docs/accounts-setup.md) (about 15 minutes; Supabase free plan and Google Cloud).
+
 `npm run dev` and `npm run build` first copy the OCR engine and English language data into `public/ocr/` (about 7 MB, served locally, downloaded by the browser on the first scan only).
 
 ## Deployment
 
-Every push to `main` runs lint and tests in GitHub Actions and, if they pass, publishes the site to GitHub Pages (`.github/workflows/deploy.yml`). One-time setup: **Settings → Pages → Source: GitHub Actions**. The build uses `BASE_PATH=/SatsOps/` so the app runs from the repository's sub-path.
+Every push to `main` runs lint and tests in GitHub Actions and, if they pass, publishes the site to GitHub Pages (`.github/workflows/deploy.yml`). One-time setup: **Settings → Pages → Source: GitHub Actions**. The build uses `BASE_PATH=/SatsOps/` so the app runs from the repository's sub-path. The Supabase Project URL and publishable key are passed to the build too; they are public by design, and Row-Level Security (`supabase/schema.sql`) protects the data.
 
 ## Tech stack
 
-React 19 · Vite 8 · Tailwind CSS 4 · React Router 8 · lucide-react · tesseract.js (in-browser OCR) · Vitest + Testing Library
+React 19 · Vite 8 · Tailwind CSS 4 · React Router 8 · lucide-react · tesseract.js (in-browser OCR) · pdfjs-dist · Supabase (Google sign-in, feedback) · Vitest + Testing Library
