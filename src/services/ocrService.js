@@ -4,6 +4,8 @@
  * engine + English model are self-hosted under /ocr (see scripts/copy-ocr-assets.mjs).
  */
 
+import { removeRuledLines } from '../lib/ruledLines.js'
+
 const MAX_SIDE = 2400
 const SMALL_SIDE = 1200
 
@@ -56,11 +58,14 @@ async function prepareImage(file) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)
   canvas.height = Math.round(bitmap.height * scale)
-  const context = canvas.getContext('2d')
+  const context = canvas.getContext('2d', { willReadFrequently: true })
   context.fillStyle = '#fff' // flatten transparency onto white
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close?.()
+  // Table borders make OCR skip whole rows; erase them first.
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+  if (removeRuledLines(pixels.data, canvas.width, canvas.height) > 0) context.putImageData(pixels, 0, 0)
   return canvas
 }
 
@@ -74,10 +79,11 @@ function toRuns(blocks) {
   for (const block of blocks ?? []) {
     for (const paragraph of block.paragraphs ?? []) {
       for (const line of paragraph.lines ?? []) {
-        const height = Math.max(1, line.bbox.y1 - line.bbox.y0)
+        const height = Math.max(1, line.rowAttributes?.rowHeight || line.bbox.y1 - line.bbox.y0)
         const baseline = line.baseline ? (line.baseline.y0 + line.baseline.y1) / 2 : line.bbox.y1
         for (const word of line.words ?? []) {
-          if (!word.text?.trim() || word.confidence < 30) continue
+          // Skip low-confidence guesses and leftover border marks ("|", "~~"), but keep dashes.
+          if (!word.text?.trim() || word.confidence < 30 || /^[^\p{L}\p{N}–—-]+$/u.test(word.text)) continue
           runs.push({ str: word.text, x: word.bbox.x0, y: -baseline, width: word.bbox.x1 - word.bbox.x0, height })
         }
       }
