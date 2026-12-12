@@ -65,19 +65,43 @@ async function prepareImage(file) {
 }
 
 /**
+ * Words with their positions, in the run shape lib/pdfLayout.js expects. Image y
+ * grows downwards, so it is negated; each word takes its line's baseline and height
+ * so words on one line stay level.
+ */
+function toRuns(blocks) {
+  const runs = []
+  for (const block of blocks ?? []) {
+    for (const paragraph of block.paragraphs ?? []) {
+      for (const line of paragraph.lines ?? []) {
+        const height = Math.max(1, line.bbox.y1 - line.bbox.y0)
+        const baseline = line.baseline ? (line.baseline.y0 + line.baseline.y1) / 2 : line.bbox.y1
+        for (const word of line.words ?? []) {
+          if (!word.text?.trim() || word.confidence < 30) continue
+          runs.push({ str: word.text, x: word.bbox.x0, y: -baseline, width: word.bbox.x1 - word.bbox.x0, height })
+        }
+      }
+    }
+  }
+  return runs
+}
+
+/**
  * Read the text in an image.
  * @param {File | Blob} file
- * @param {{ onProgress?: ({ stage: 'loading' | 'reading', progress: number }) => void }} options
- * @returns {Promise<{ text: string, confidence: number }>}
+ * @param {{ onProgress?: ({ stage: 'loading' | 'reading', progress: number }) => void, withLayout?: boolean }} options
+ *   withLayout also returns each word's position (`words`), so tables can be rebuilt.
+ * @returns {Promise<{ text: string, confidence: number, words?: object[] }>}
  */
-export async function recognizeImage(file, { onProgress } = {}) {
+export async function recognizeImage(file, { onProgress, withLayout = false } = {}) {
   reportProgress = onProgress ?? null
   try {
     onProgress?.({ stage: 'loading', progress: 0 })
     const [worker, image] = await Promise.all([getWorker(), prepareImage(file)])
-    const { data } = await worker.recognize(image)
+    const { data } = await worker.recognize(image, {}, { text: true, blocks: withLayout })
     onProgress?.({ stage: 'reading', progress: 1 })
-    return { text: data.text ?? '', confidence: data.confidence ?? 0 }
+    const result = { text: data.text ?? '', confidence: data.confidence ?? 0 }
+    return withLayout ? { ...result, words: toRuns(data.blocks) } : result
   } finally {
     reportProgress = null
   }
