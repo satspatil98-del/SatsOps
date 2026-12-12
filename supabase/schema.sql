@@ -100,6 +100,10 @@ drop policy if exists "Delete own planner" on public.planners;
 create policy "Delete own planner" on public.planners
   for delete to authenticated using ((select auth.uid()) = user_id);
 
+-- Make the Data API see new tables straight away (otherwise the app may say
+-- "Not switched on" until Supabase refreshes its list of tables).
+notify pgrst, 'reload schema';
+
 -- To read feedback with names (run in the SQL Editor, not from the app):
 --   select f.created_at, p.name, p.email, f.rating, f.message, f.page, f.device
 --   from public.feedback f join public.profiles p on p.id = f.user_id

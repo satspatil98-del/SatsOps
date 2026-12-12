@@ -150,7 +150,7 @@ If sign-in was set up before sync existed, the `planners` table is missing and *
 | SatsOps says "Google sign-in isn't set up correctly yet" | Step 4 (Google switched on and saved) and step 5 (Site URL and Redirect URL) |
 | After choosing an account you land on the Supabase page or a blank page | Step 5: the Redirect URL must end in `/SatsOps/**` |
 | Setup screen says it couldn't save | Step 6: run `schema.sql` |
-| **Settings → Sync** says **Not switched on** | [Turning on sync](#turning-on-sync): run `schema.sql` again, then reload |
+| **Settings → Sync** says **Not switched on** | Supabase says there is no `planners` table. Check **Table Editor** in the project the app uses (its address is the Project URL). If `planners` isn't listed, run `schema.sql` again ([Turning on sync](#turning-on-sync)); if the SQL Editor asks to confirm a "destructive operation" (the `drop policy if exists` lines), choose **Run this query**. If `planners` is listed, run `notify pgrst, 'reload schema';`. Then press **Sync now** |
 | **Settings → Sync** says **Update needed** | A newer version of the app saved the planner: reload the page |
 | Sign-in stopped working after a quiet week | Free Supabase projects pause after 7 days without use. Open the project in Supabase and click **Restore** |
 
