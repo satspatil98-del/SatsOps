@@ -36,9 +36,10 @@ jobs:
           VITE_APP_VERSION: ${{ github.sha }}
           # Supabase project for Google sign-in and feedback (docs/accounts-setup.md).
           # Both values are public by design: they ship in the page, and Row-Level
-          # Security protects the data. Left empty, the app runs without sign-in.
-          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          # Security protects the data. Repository variables of the same name win.
+          # Never put the service_role/secret key here.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://awdwweulrafzadpaddhp.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_2w407Scj2dLofCdXBTfSMw_fMx4vmev' }}
       # Serve the app for deep links such as /SatsOps/tasks as well.
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v5

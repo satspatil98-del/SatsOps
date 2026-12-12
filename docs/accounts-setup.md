@@ -96,7 +96,7 @@ This creates two tables, `profiles` and `feedback`, and the rules that protect t
 1. Click **Connect** at the top of the project (or **Project Settings → Data API**) and copy the **Project URL**: `https://abcdefghijkl.supabase.co`.
 2. **Project Settings → API Keys:** copy the **Publishable key** (starts with `sb_publishable_`). If you only see the older tab, the **anon public** key works too.
 
-Send both in the chat. They go into the deploy settings, the next push turns sign-in on, and you test it on your phone.
+Send both in the chat. They go into the deploy settings (`.github/workflows/deploy.yml`), the next push turns sign-in on, and you test it on your phone.
 
 If you'd rather add them yourself: on GitHub, open the repository's **Settings → Secrets and variables → Actions → Variables** tab and add two **repository variables**, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Then **Actions → Deploy to GitHub Pages → Run workflow**.
 
