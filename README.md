@@ -10,6 +10,7 @@ A personalised lifestyle-planning app for students, working professionals and fr
 
 **Phases 1 and 2 are complete, and Phase 3 is under way:** the app shell and interactive dashboard, light and dark themes, a responsive layout, and now:
 
+- **Dashboard (new look):** four blocks instead of nine. **Today** shows your progress as two rings (tasks and habits) with your level and XP; **Your day** lists what's on now and next, with tasks to tick off; then **Habits**, **Coming up** and **This week**. Behind it, a soft sky follows the real time of day: dawn, day, dusk and night.
 - **Tasks:** create, edit, delete, prioritise (P1–P4), search and filter, grouped by due date. Completing a task earns XP; deleting it takes the XP back.
 - **One Add menu, three ways in:** on the Dashboard, My Schedule, Tasks and Fixed Timetable, choose **Add** and type an item in, take it **from a photo**, or take it **from a file**.
   - **From a photo:** a screenshot of an email or notice, or a photo of a printed timetable. Try **Try a sample email**.

@@ -46,7 +46,7 @@ src/
   index.css        Tailwind, theme tokens, keyframes
   config/          navigation.js: nav items, phases and planned-feature copy; supabase.js: env settings
   components/
-    layout/        AppShell, Sidebar, NavItemLink, MobileTopBar, MobileDrawer, PageHeader …
+    layout/        AppShell, SkyBackdrop, Sidebar, NavItemLink, MobileTopBar, MobileDrawer, PageHeader …
     ui/            Generic, app-agnostic primitives (Button, Card, Badge, ProgressBar, MenuButton, toast/ …)
     gamification/  XP, level and achievement visuals shared across features
     tasks/         Task UI shared by Dashboard and Tasks (TaskRow, TaskDialog, TaskCheckbox, PriorityFlag, PriorityPicker)
@@ -61,7 +61,7 @@ src/
   data/            Seed/sample data (generated relative to "today")
   hooks/           Generic hooks (useNow, usePageTitle, useMediaQuery, useSwipe)
   lib/             Pure domain logic + tests next to it
-  test/            setup.js, renderApp.jsx, fakeToday.js (pinToday), addMenu.js (chooseAdd), fixtures/
+  test/            setup.js, renderApp.jsx, fakeToday.js (pinToday), addMenu.js (chooseAdd), dashboard.js (showWholeDay), fixtures/
 ```
 
 - A component used by **one** feature lives in that feature's folder. Move it to `components/` once a **second** feature needs it.
@@ -111,6 +111,7 @@ Spelling: UI copy uses **British English** ("organise", "colour"). Code identifi
 - Compose conditional classes with `cn()` from `lib/cn.js`.
 - Use neutrals for structure, `brand-*` (indigo) for primary actions and active state, and `xp-*` (gold) **only** for XP, levels and achievements. Priority colours: P1 rose, P2 orange, P3 sky, P4 zinc (`components/tasks/priorityStyles.js`).
 - Separate cards with 1px borders and a light shadow at most. Radius is 12px for cards and 8px for controls.
+- **Sky backdrop:** `AppShell` puts `SkyBackdrop` behind every page: soft gradients whose colours follow the time of day (`lib/sky.js`, styles under `.sky` in `index.css`, light and dark per period). Keep cards solid (`bg-surface`) on top of it so contrast never depends on the sky. The dashboard's Today card is the one glass surface (`bg-surface/70` with `backdrop-blur`).
 - Motion lasts 150–200ms with ease-out. Wrap any non-essential animation in `motion-safe:`.
 - Every view must work in both light and dark themes. Semantic tokens handle most of it. Add `dark:` variants only for tinted colours (for example, `bg-brand-50 dark:bg-brand-500/10`).
 - Build mobile-first. Breakpoints: drawer navigation below `md` (768px), icon rail from `md` to `lg`, full sidebar from `lg` (1024px).
@@ -128,8 +129,11 @@ Spelling: UI copy uses **British English** ("organise", "colour"). Code identifi
 - Never run real OCR in unit tests: `vi.mock('…/services/ocrService.js')` and return text, e.g. `SAMPLE_EMAIL_TEXT` from `src/test/fixtures/sampleEmail.js`, which matches `public/samples/exam-email.png`. Check real OCR in the browser on that image.
 - File imports run the real in-house readers in tests on real files: `public/samples/mba-timetable.xlsx`, `src/test/fixtures/revised-timetable.docx` (a revised version of it) and `weekly-routine.csv`. Read them with `readFileSync(new URL(…, import.meta.url))` inside a helper. PDF.js is checked in the browser, not in jsdom.
 - Open the Add menu in tests with `chooseAdd('From a file')` from `src/test/addMenu.js`.
+- The dashboard's "Your day" folds finished classes and shows only the next four items. When a test needs every item whatever the time (tests that use the real clock), call `showWholeDay()` from `src/test/dashboard.js`. Inside a pinned file, `vi.setSystemTime(…)` before rendering tests another time of day.
 - Accounts are off in tests (no Supabase env), so `renderApp` opens the app directly. To test the account flow, `vi.mock` `services/authService.js` (with `isAccountsEnabled: () => true`) and `services/accountService.js`; see `features/account/AccountGate.test.jsx`. Never call real Supabase from a test. `setup.js` resets the storage account after each test. In the browser, stub Supabase with Playwright's `page.route` against a build made with a fake `VITE_SUPABASE_URL`.
 - Visual check: run `npm run build && npx vite preview`, then use Playwright (pre-installed in the cloud environment, **not** a project dependency) to screenshot 390, 820 and 1440px widths in light and dark themes. Check for console errors and horizontal overflow on mobile.
+  - The theme comes from the saved profile, not the browser's colour scheme: for dark screenshots set `profile.theme = 'dark'` in `satsops:v1` (and `satsops:theme`), then reload, and check `<html>` has the `dark` class.
+  - Use `page.clock.install({ time })` to check the sky at dawn, day, dusk and night.
 - Report failures honestly. Never weaken a test to make it pass.
 
 ## Deployment

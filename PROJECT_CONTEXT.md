@@ -1,6 +1,6 @@
 # SatsOps: Project Context
 
-> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. Before 3c, at the user's request, **Phase 6a (Google sign-in, a setup screen and feedback)** was pulled forward so friends can try a shareable link: it is built, tested and live (Supabase project in Mumbai, Google client published), and the user confirmed real Google sign-in on a phone. Next is 3c (Plan my day, export, share card). Phases 1 and 2 are complete.
+> **Status:** Phase 3 is **in progress**. Steps **3a (My Schedule calendar)** and **3b (Add menu and Add from a file)** are complete. Before 3c, at the user's request, **Phase 6a (Google sign-in, a setup screen and feedback)** was pulled forward so friends can try a shareable link: it is built, tested and live (Supabase project in Mumbai, Google client published), and the user confirmed real Google sign-in on a phone. **3c step 1 (a simpler four-block dashboard and a time-of-day sky background)** is built and live. Next is 3c step 2 (Plan my day), then step 3 (calendar export and share card). Phases 1 and 2 are complete.
 > **Last updated:** 12 December 2026
 
 This document is the single source of truth for *what* SatsOps is, *why* it is built the way it is, and *where* it stands. Update it at the end of every feature (see `CLAUDE.md`).
@@ -179,23 +179,24 @@ satsops/
     ├── config/navigation.js      # Nav items + planned-feature copy per page
     ├── config/supabase.js        # Supabase URL, publishable key and app version from env
     ├── components/
-    │   ├── layout/               # AppShell, Sidebar, NavItemLink, MobileTopBar, MobileDrawer,
+    │   ├── layout/               # AppShell, SkyBackdrop, Sidebar, NavItemLink, MobileTopBar, MobileDrawer,
     │   │                         # SidebarUserCard, ThemeToggle, PageHeader, BrandMark, AppStatusScreen,
     │   │                         # SplashScreen
     │   ├── feedback/             # FeedbackButton (sidebar), FeedbackDialog, RatingInput
     │   ├── ui/                   # Button, IconButton, Card, CardLink, Badge, ProgressBar,
-    │   │                         # ProgressRing, StatTile, SegmentedControl, MenuButton, Avatar, EmptyState,
+    │   │                         # SegmentedControl, MenuButton, Avatar, EmptyState,
     │   │                         # Dialog, ConfirmDialog, FormControls (Field, TextInput, TextArea,
     │   │                         # SelectInput), formStyles.js, buttonStyles.js, toast/
     │   ├── gamification/         # LevelBadge, XpBar, AchievementTile, achievementIcons
     │   ├── tasks/                # TaskRow, TaskDialog, TaskCheckbox, PriorityFlag, PriorityPicker
-    │   ├── timetable/            # EventDialog, FixedEventDialog, DayPicker, NowMarker, timetableStyles
-    │   │                         # (shared by Fixed Timetable, My Schedule and the dashboard)
+    │   ├── timetable/            # EventDialog, FixedEventDialog, DayPicker, NowMarker, timetableStyles,
+    │   │                         # calendarStyles (shared by Fixed Timetable, My Schedule and the dashboard)
     │   └── capture/              # AddMenu (type it in, from a photo, from a file), CaptureDialog,
     │                             # CapturePicker, CaptureReading, CaptureReview, ReviewItem,
     │                             # ClassReviewItem, ImportStatusBadge, captureDrafts
     ├── features/
-    │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (9 widgets)
+    │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (TodayHero, ActivityRings,
+    │   │                         # LevelStrip, YourDayCard, HabitsCard, ComingUpCard, ThisWeekCard)
     │   ├── tasks/                # TasksPage, components/TaskFilters
     │   ├── schedule/             # SchedulePage, useCalendarNavigation (URL state),
     │   │                         # useCalendarShortcuts, useCalendarData, components/ (toolbar,
@@ -214,10 +215,11 @@ satsops/
     ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
     ├── hooks/                    # useNow, usePageTitle, useMediaQuery, useSwipe
     ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
-    │                             # schedule, calendar, timetable, capture, goals, achievements, cn;
+    │                             # schedule, calendar, dashboard, sky, timetable, capture, goals,
+    │                             # achievements, cn;
     │                             # file readers (csv, zip, officeXml, xlsx, docx, pdfLayout),
     │                             # timetableImport, importDiff, ruledLines; account, feedback
-    └── test/                     # setup.js, renderApp.jsx, fakeToday.js, addMenu.js, fixtures/
+    └── test/                     # setup.js, renderApp.jsx, fakeToday.js, addMenu.js, dashboard.js, fixtures/
 ```
 
 **Why feature folders?** Each navigation item grows into its own set of components, hooks and logic. Grouping by feature keeps that code together and makes it easy to remove or replace a feature. Anything used by two or more features moves up to `components/` or `lib/`.
@@ -287,7 +289,7 @@ satsops/
 | **0** | Requirements analysis, architecture, conventions | ✅ Approved |
 | **1** | Scaffold, design tokens, app shell and navigation, dashboard with sample data (interactive task and habit completion with XP), responsive layout, light and dark themes, tests | ✅ Done |
 | **2** | Tasks (create, edit, delete, prioritise, filter), **Add from photo (Smart Capture v1)**, one-off dated events such as exams, and Fixed Timetable (manual weekly entry) | ✅ Done |
-| **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add menu and Add from a file) done 12 Dec 2026; 3c next |
+| **3** | **My Schedule and file import:** calendar with day, week and month views and a mobile agenda; free time; Plan my day; export to phone calendars and a shareable week card; **Add from file** (PDF, Excel/CSV, Word, images), where re-importing an updated file updates the schedule | 🚧 In progress. 3a (calendar) done 11 Dec 2026; 3b (Add menu and Add from a file) done 12 Dec 2026; 3c step 1 (simpler dashboard and sky) done 12 Dec 2026; step 2 (Plan my day) next |
 | 4 | Habit Tracker (streaks, heatmap) and Goals (milestones, linked tasks and habits) | Planned |
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
 | 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (live and confirmed on a phone). Cloud sync of planner data still planned |
@@ -334,10 +336,10 @@ Requested by the user: file uploads that create **and update** the schedule, a c
 - **Updating by re-importing:** imported classes remember which file they came from. Uploading a newer version shows a **change review**: New, Changed (for example "moved from Tue 9:00 to Wed 11:00"), Unchanged and Removed, each with a tick box. Nothing changes until confirmed.
 - **Data:** schema v3 adds `source` (`manual`, `photo`, `file`) and `sourceFile` to tasks, events and fixed events, with a migration.
 
-**3c. Plan my day, export and share**
-- **Plan my day:** fits open tasks into free time by urgency (overdue, due date, priority) and size, respecting your day start and end. You can accept, regenerate or adjust any block (drag on desktop, move buttons on mobile).
-- **Export:** download your schedule as an `.ics` file for Google Calendar or Apple Calendar.
-- **Share card:** a clean "My week" image to save or share on WhatsApp or Instagram stories, drawn in-house.
+**3c. Dashboard, Plan my day, export and share** (approved 12 Dec 2026). The user added a decluttered dashboard that shows progress at a glance and a more eye-catching background. Three steps, each tested, pushed and live before the next; no new packages and no data changes.
+1. **Simpler dashboard and a time-of-day sky** ✅ built 12 Dec 2026 (see §8). Nine blocks become four: Today (greeting, activity rings, level and XP, streak, latest badge, Add), Your day (one time-ordered list with Now/Next), Habits beside Coming up, and This week (XP, stats, top goals). The Goals and Achievements cards leave the dashboard; the latest badge becomes a small link. A soft sky behind the top of every page follows the real time (dawn, day, dusk, night), in pure CSS.
+2. **Plan my day:** fits open tasks into free time by urgency (overdue, due date, priority) and size, respecting your day start and end. A preview you can accept, regenerate, or adjust (move or remove a block); nothing is saved until you accept. Opened from the dashboard's Today card and from My Schedule.
+3. **Export and share:** download your schedule as an `.ics` file for Google Calendar or Apple Calendar (classes repeat weekly; exams, events and planned tasks), and a clean "My week" story image drawn in-house on a canvas, shared with the phone's share sheet where available.
 
 **New dependency to approve:** `pdfjs-dist` only. Everything else is in-house, following the dependency policy.
 
@@ -358,6 +360,12 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | Without Supabase | With no `VITE_SUPABASE_URL`, nothing changes: no sign-in, sample data, no feedback button, and the Supabase code is never downloaded |
 
 **Dependency approved:** `@supabase/supabase-js` (MIT), loaded lazily in its own chunk.
+
+### Phase 3c step 1 definition of done (all met ✅)
+- ✅ Lint, 331 tests and the build pass.
+- ✅ Unit tests for the day plan (earlier, ahead and any time; Now and Next; ordering), today's progress, the week summary and the sky periods; integration tests for the rings, Your day (folds, Now/Next, ticking, editing), habit check-in, Coming up, This week and the sky.
+- ✅ Checked in Chromium at 390, 820 and 1440px in light and dark themes, at dawn, day, dusk and night, with no console errors and no horizontal overflow. The desktop page is about a third shorter and the phone page about 40% shorter.
+- ✅ The user signed off the screenshots before it went live.
 
 ### Phase 6a definition of done (all met ✅)
 - ✅ Lint, 299 tests and the build pass.
@@ -458,6 +466,19 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 - **Samples:** "Try a sample timetable" (`public/samples/mba-timetable.xlsx`) next to "Try a sample email".
 - **Quality checks:** 258 tests (unit tests for every reader, timetable recognition and the comparison; integration tests for the Add menu, photo and file imports, a re-upload with changes and removals, and unreadable files). Checked in Chromium with a text PDF, a scanned PDF, a timetable photo and the sample Excel, Word and CSV files, also under `/SatsOps/`. PDF.js loads in its own chunk (444 KB) only when needed; the main bundle is 172 KB gzipped.
 
+### Phase 3c step 1: simpler dashboard and a time-of-day sky (12 Dec 2026)
+- **Four blocks instead of nine,** most important first:
+  - **Today** (`TodayHero`): a glass card with the date, greeting and a one-line summary, the Add menu, two activity rings (`ActivityRings`: tasks and habits done today, with a legend and the best streak) and a strip along the bottom (`LevelStrip`) with level, rank, XP bar, XP earned today and a link to the latest badge.
+  - **Your day** (`YourDayCard`): classes, exams, events and planned task blocks in time order. What's on now is highlighted ("Now · until 10:30 am") and the next open item is flagged ("Next · in 35m"). Finished classes fold under "Earlier today"; the first four items show, then "Show N more items today". Below, "Any time today": tasks due today or overdue, or planned earlier and still open, open ones first and done ones last. Tasks can be ticked and edited in place.
+  - **Habits** (`HabitsCard`): one-tap check-in buttons with streak and XP (including the streak bonus), two across when there is room (container query).
+  - **Coming up** (`ComingUpCard`): exams, events and deadlines in the next 7 days.
+  - **This week** (`ThisWeekCard`): XP for the last 7 days with the change on the week before, a bar chart, four stats (tasks finished, habit check-ins, best streak, daily average) and the top three goals.
+  - On desktops Habits and Coming up stack beside Your day; on tablets they sit side by side below it.
+- **Sky background** (`components/layout/SkyBackdrop.jsx`, styles in `index.css`): three soft gradients and a fine grain behind the top of every page, fading into the canvas. The colours follow the real time of day (`lib/sky.js`: dawn 5–9, day 9–16, dusk 16–19, night otherwise, with faint stars at night) and have light and dark versions. Cards stay solid, so contrast is unchanged.
+- **Logic:** `lib/dashboard.js` (`buildDayPlan`, `getTodayProgress`, `getWeekSummary`, `minutesUntil`), with unit tests.
+- **Clean-up:** the Goals and Achievements cards, the old header, stat tiles, task, schedule and XP cards are gone, and so are the unused `ui/StatTile` and `ui/ProgressRing`. `calendarStyles.js` moved to `components/timetable/` now that the dashboard uses it too.
+- **Quality checks:** 331 tests. Checked in Chromium at 390, 820 and 1440px, light and dark, at every time of day. Main bundle 183 KB gzipped.
+
 ### Phase 6a: Google sign-in, setup and feedback (12 Dec 2026)
 - **Account gate:** `AccountProvider` (state/) restores the Supabase session, listens for sign-in changes and exposes `signIn`, `signOut`, `openWorkspace`, `createPlanner` and `sendFeedback` through `useAccount()`. `AccountGate` shows a splash, the sign-in screen, the setup screen or the app. `AppRouter` creates the router only once the gate opens.
 - **Sign-in screen:** "Plan your week. Level up your days.", Continue with Google (with a spinner while Google opens), what SatsOps does, a privacy note and, on desktop, a preview of the Today card.
@@ -475,7 +496,8 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 - [ ] Phase 6: sync each account's planner to Postgres so it follows the person between devices; today it stays on the device where it was made. Then profile editing in Settings (the setup answers are fixed until then).
 - [ ] Free Supabase projects pause after 7 days without use; restore from the dashboard, or move to a paid plan before a wider launch.
 
-- [ ] **Phase 3c: Plan my day, export and share card** (next, awaiting the go-ahead).
+- [ ] **Phase 3c step 2: Plan my day** (next), then **step 3: calendar export (`.ics`) and the "My week" share card**.
+- [ ] Achievements are no longer on the dashboard (only the latest badge, linked). They return as a full page in Phase 5.
 - [ ] Add from a file reads English text only, and photos of handwritten or skewed timetables can still be misread; the review step catches this. A vision model in Phase 7 would help.
 - [ ] Confirm what "easier to fetch it down" means: read as export/download (`.ics` and share card). Adjust if it meant something else.
 - [ ] Phase 5: automatic achievement unlocking. Phase 1 displays seeded unlocks only.
@@ -500,3 +522,4 @@ Requested by the user before 3c: a link to share with friends that asks them to 
 | 2026-12-12 | Phase 6a pulled forward before 3c at the user's request, so friends can try a shareable link. Built and verified: Google sign-in through Supabase (`@supabase/supabase-js` approved, lazy), setup screen, per-account storage on the device, feedback, Sign out and Clear everything, `profiles` and `feedback` tables with Row-Level Security, link preview, setup guide, 299 tests. Waiting for the Supabase keys to go live. |
 | 2026-12-12 | Privacy policy page added (`public/privacy.html`, linked from the sign-in screen): Google requires a home page and privacy policy link before an external app can be published. Setup guide updated with the Branding step. |
 | 2026-12-12 | Sign-in switched on for the live link: Supabase project (Mumbai) and Google client set up by the user; Project URL and publishable key added to `deploy.yml` (repository variables of the same name override them). The user confirmed real Google sign-in on a phone; Phase 6a is done. |
+| 2026-12-12 | 3c widened at the user's request: a decluttered dashboard that shows progress at a glance, and a more eye-catching background. Plan approved in three steps. Step 1 built, signed off by the user from screenshots and pushed: four dashboard blocks (Today with activity rings and level, Your day, Habits and Coming up, This week), a time-of-day sky behind every page, `lib/dashboard.js` and `lib/sky.js`, `calendarStyles` moved to `components/timetable/`, `StatTile` and `ProgressRing` removed, 331 tests. |
