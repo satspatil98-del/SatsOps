@@ -105,9 +105,14 @@ If you'd rather add them yourself: on GitHub, open the repository's **Settings â
 ## What your friends will see
 
 1. They open the link and see **Continue with Google**.
-2. Google asks them to choose an account. The screen says *"to continue to abcdefghijkl.supabase.co"*: that is your Supabase address. A custom domain would change it, but that is a paid add-on and not needed for a preview.
-3. A short setup screen: name (filled in from Google), what they do, their course or role, when their day starts and ends, and whether to start empty or explore with sample data.
+2. Google asks them to choose an account only if more than one Google account is signed in on that phone or browser. The screen says *"to continue to abcdefghijkl.supabase.co"*: that is your Supabase address. A custom domain would change it, but that is a paid add-on and not needed for a preview.
+3. A short setup screen, the first time only: name (filled in from Google), what they do, their course or role, when their day starts and ends, and whether to start empty or explore with sample data.
 4. Their planner. **Send feedback** is in the sidebar and in Settings.
+
+Coming back is quicker:
+- **Same phone or browser:** the link opens their planner straight away; they stay signed in.
+- **After signing out:** the sign-in screen shows **Continue as <their name>** and goes straight through Google. **Use another Google account** is there to switch.
+- **A new phone or browser:** they sign in once, and the app recognises their email: no setup form, just a "Welcome back" note.
 
 Each person's planner stays on their own phone or laptop for now. Syncing it between devices comes later in Phase 6.
 
