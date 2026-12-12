@@ -63,17 +63,19 @@ export function TodayHero() {
 
   return (
     <>
+      {/* Not overflow-hidden: the Add menu must be free to open past the card's edges, so only the
+          sky is clipped. z-10 keeps the open menu above the cards below. */}
       <section
         aria-labelledby="dashboard-title"
         className={cn(
-          'relative overflow-hidden rounded-xl border border-white/70 bg-surface shadow-raised motion-safe:animate-fade-in-up dark:border-white/[0.08]',
+          'relative z-10 rounded-xl border border-white/70 bg-surface shadow-raised motion-safe:animate-fade-in-up dark:border-white/[0.08]',
           isDarkSky && 'dark',
         )}
       >
-        <div className="relative isolate">
-          <SkyScene now={data.now} className="-z-10" />
+        <div className="relative">
+          <SkyScene now={data.now} className="rounded-t-[11px]" />
           {/* Muted text sits on the sky, so it uses the stronger muted colour. */}
-          <div className="grid gap-6 p-5 pb-14 [--app-ink-subtle:var(--app-ink-muted)] sm:p-6 sm:pb-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:px-8 lg:pt-7 lg:pb-20">
+          <div className="relative grid gap-6 p-5 pb-14 [--app-ink-subtle:var(--app-ink-muted)] sm:p-6 sm:pb-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:px-8 lg:pt-7 lg:pb-20">
             {/* A soft shadow keeps light text readable where it crosses the moon or a sunset. */}
             <div className="min-w-0 dark:[text-shadow:0_1px_10px_rgb(2_6_23/0.5)]">
               <p className="text-[13px] font-medium text-ink-subtle">{formatLongDate(today)}</p>
@@ -102,7 +104,7 @@ export function TodayHero() {
           </div>
         </div>
 
-        <LevelStrip today={today} className="bg-surface px-5 pt-1 pb-4 sm:px-6 lg:px-8" />
+        <LevelStrip today={today} className="px-5 pt-1 pb-4 sm:px-6 lg:px-8" />
       </section>
 
       <TaskDialog isOpen={openDialog === 'task'} onClose={closeDialog} defaults={{ dueDate: today }} />

@@ -24,8 +24,11 @@ export function MenuButton({ label, icon: Icon, variant = 'primary', groups, cla
 
   const open = (index) => {
     const rect = buttonRef.current.getBoundingClientRect()
-    // Open towards the side with room, so the menu never runs off a phone screen.
-    setAlignStart(rect.right - MENU_WIDTH < 8)
+    // Line up with the button's left edge when there's room to the right (a button on the
+    // left of a card or page); otherwise with its right edge, so it never runs off the screen.
+    const fitsStart = rect.left + MENU_WIDTH <= window.innerWidth - 8
+    const fitsEnd = rect.right - MENU_WIDTH >= 8
+    setAlignStart(fitsStart || !fitsEnd)
     startIndex.current = index
     setIsOpen(true)
   }
