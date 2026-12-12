@@ -2,10 +2,12 @@ import { createEmptyData, createSeedData, SCHEMA_VERSION } from '../data/seed.js
 import {
   clearLocalUserDb,
   getStorageAccount,
+  getStorageKey,
   hasStoredDb,
   readDb,
   readLocalUserDb,
   readThemeHint,
+  watchDbWrites,
   writeAccountDb,
   writeDb,
   writeThemeHint,
@@ -33,6 +35,8 @@ const MIGRATIONS = {
     fixedEvents: (db.fixedEvents ?? []).map((event) => ({ ...event, source: event.source ?? 'manual', sourceFile: event.sourceFile ?? null })),
     schemaVersion: 3,
   }),
+  // v3 → v4: cloud sync remembers deleted items and the last reset (lib/plannerSync.js).
+  3: (db) => ({ ...db, deletions: db.deletions ?? {}, resetAt: db.resetAt ?? null, schemaVersion: 4 }),
 }
 
 /** Bring stored data up to the current schema, or null if it can't be upgraded. */
@@ -59,22 +63,47 @@ export async function loadAppData() {
   return data
 }
 
-/** Replace `fresh`'s profile choices with the current ones: the theme, plus the account's own details when signed in. */
-function keepProfileChoices(fresh) {
+/**
+ * Replace `fresh`'s profile choices with the current ones: the theme, plus the account's own details when signed in.
+ * `resetAt` tells the account's other devices to drop everything older (lib/plannerSync.js).
+ */
+function keepProfileChoices(fresh, now) {
   const current = readDb()?.profile
   const fields = getStorageAccount() ? [...PROFILE_DETAIL_FIELDS, 'theme'] : ['theme']
   fresh.profile = { ...fresh.profile, ...pickFields(current, fields) }
+  fresh.resetAt = now.toISOString()
   return writeDb(fresh)
 }
 
 /** Replace everything with fresh sample data, keeping the user's theme choice (and, signed in, their profile). */
 export async function resetToSampleData() {
-  return keepProfileChoices(createSeedData())
+  const now = new Date()
+  return keepProfileChoices(createSeedData(now), now)
 }
 
 /** Clear every task, class, event, habit, goal and XP entry, keeping the profile. */
 export async function clearAllData() {
-  return keepProfileChoices(createEmptyData())
+  const now = new Date()
+  return keepProfileChoices(createEmptyData(now), now)
+}
+
+/**
+ * Call `onChange()` when the selected planner is replaced from outside this
+ * page's own actions: a sync from another device, or a change in another tab.
+ * Returns an unsubscribe function.
+ */
+export function watchPlannerChanges(onChange) {
+  const stopWatchingWrites = watchDbWrites(({ accountId, origin }) => {
+    if (origin === 'sync' && accountId === getStorageAccount()) onChange()
+  })
+  const handleStorage = (event) => {
+    if (event.key === getStorageKey() && event.newValue !== null) onChange()
+  }
+  window.addEventListener('storage', handleStorage)
+  return () => {
+    stopWatchingWrites()
+    window.removeEventListener('storage', handleStorage)
+  }
 }
 
 // ---------------------------------------------------------------- accounts

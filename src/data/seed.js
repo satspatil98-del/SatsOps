@@ -5,7 +5,7 @@ import { getCurrentStreak } from '../lib/streaks.js'
 /** Single local user until Supabase auth arrives (Phase 6). */
 export const LOCAL_USER_ID = 'local-user'
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 /** Total XP the sample user starts with: Level 9 (Operator), 385/500 XP to Level 10. */
 const SAMPLE_TOTAL_XP = 2585
@@ -387,6 +387,8 @@ export function createSeedData(now = new Date()) {
     goals,
     xpEvents,
     userAchievements,
+    deletions: {},
+    resetAt: null,
   }
 }
 
@@ -419,5 +421,7 @@ export function createEmptyData(now = new Date()) {
     goals: [],
     xpEvents: [],
     userAchievements: [],
+    deletions: {},
+    resetAt: null,
   }
 }

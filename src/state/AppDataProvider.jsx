@@ -13,7 +13,7 @@ import {
 } from '../lib/gamification.js'
 import { getCurrentStreak } from '../lib/streaks.js'
 import { isTaskDone } from '../lib/tasks.js'
-import { clearAllData, loadAppData, resetToSampleData } from '../services/appDataService.js'
+import { clearAllData, loadAppData, resetToSampleData, watchPlannerChanges } from '../services/appDataService.js'
 import { setHabitCheckIn } from '../services/habitsService.js'
 import { updateProfile } from '../services/profileService.js'
 import { createTask, deleteTask as deleteTaskRecord, setTaskCompleted, updateTask as updateTaskRecord } from '../services/tasksService.js'
@@ -47,11 +47,16 @@ export function AppDataProvider({ children }) {
 
   useEffect(() => {
     let isActive = true
-    loadAppData()
-      .then((data) => isActive && dispatch({ type: 'data/loaded', data }))
-      .catch((error) => isActive && dispatch({ type: 'data/failed', error: error.message }))
+    const load = () =>
+      loadAppData()
+        .then((data) => isActive && dispatch({ type: 'data/loaded', data }))
+        .catch((error) => isActive && dispatch({ type: 'data/failed', error: error.message }))
+    load()
+    // Changes synced from the account's other devices, or made in another tab.
+    const stopWatching = watchPlannerChanges(load)
     return () => {
       isActive = false
+      stopWatching()
     }
   }, [])
 

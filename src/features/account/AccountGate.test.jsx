@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createSeedData } from '../../data/seed.js'
 import * as accountService from '../../services/accountService.js'
 import * as authService from '../../services/authService.js'
+import * as cloud from '../../services/cloudPlannerService.js'
 import { LAST_ACCOUNT_KEY, storageKeyFor, STORAGE_KEY } from '../../services/storage.js'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
@@ -25,6 +26,17 @@ vi.mock('../../services/accountService.js', () => ({
   recordVisit: vi.fn(async () => {}),
   sendFeedback: vi.fn(async () => {}),
 }))
+
+// Each account's online planner lives in memory here (see syncService.test.js for the sync rules).
+vi.mock('../../services/cloudPlannerService.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchCloudPlanner: vi.fn(),
+  fetchCloudRevision: vi.fn(),
+  createCloudPlanner: vi.fn(),
+  updateCloudPlanner: vi.fn(),
+}))
+const onlinePlanners = new Map()
+const onlinePlanner = (accountId = 'acc-priya') => onlinePlanners.get(accountId)?.data ?? null
 
 const PRIYA = { id: 'acc-priya', email: 'priya@example.com', name: 'Priya Sharma', avatarUrl: null }
 
@@ -52,6 +64,20 @@ beforeEach(() => {
   vi.clearAllMocks()
   authService.watchAccount.mockImplementation(async () => () => {})
   accountService.fetchAccountProfile.mockResolvedValue(null)
+
+  onlinePlanners.clear()
+  cloud.fetchCloudPlanner.mockImplementation(async (id) => (onlinePlanners.has(id) ? structuredClone(onlinePlanners.get(id)) : null))
+  cloud.fetchCloudRevision.mockImplementation(async (id) => onlinePlanners.get(id)?.revision ?? null)
+  cloud.createCloudPlanner.mockImplementation(async (id, data) => {
+    if (onlinePlanners.has(id)) throw new cloud.PlannerConflictError()
+    onlinePlanners.set(id, { data: structuredClone(data), revision: 1 })
+    return 1
+  })
+  cloud.updateCloudPlanner.mockImplementation(async (id, data, revision) => {
+    if (onlinePlanners.get(id)?.revision !== revision) throw new cloud.PlannerConflictError()
+    onlinePlanners.set(id, { data: structuredClone(data), revision: revision + 1 })
+    return revision + 1
+  })
 })
 
 describe('signing in', () => {
@@ -135,7 +161,7 @@ describe('returning on another device or browser', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /Good morning, Priya/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Create my planner' })).toBeNull()
     expect(await screen.findByText('Welcome back, Priya')).toBeTruthy()
-    expect(screen.getByText(/Plans on your other devices stay there/)).toBeTruthy()
+    expect(screen.getByText(/Plans from your other devices appear once they open SatsOps again/)).toBeTruthy()
     expect(accountService.fetchAccountProfile).toHaveBeenCalledWith('acc-priya')
     expect(accountService.saveAccountProfile).not.toHaveBeenCalled()
 
@@ -155,8 +181,17 @@ describe('returning on another device or browser', () => {
     accountService.fetchAccountProfile.mockResolvedValue({ ...PRIYA_PROFILE, startMode: 'sample' })
     renderApp('/')
 
-    expect(await screen.findByText(/This device starts with the sample week/)).toBeTruthy()
+    expect(await screen.findByText(/started with the sample week/)).toBeTruthy()
     expect(storedPlanner('acc-priya').tasks.length).toBeGreaterThan(0)
+  })
+
+  it('says plans stay on other devices when online sync isn’t set up', async () => {
+    signedInAs(PRIYA)
+    cloud.fetchCloudPlanner.mockRejectedValue(new cloud.SyncNotSetUpError())
+    accountService.fetchAccountProfile.mockResolvedValue({ ...PRIYA_PROFILE, startMode: 'sample' })
+    renderApp('/')
+
+    expect(await screen.findByText(/This device starts with the sample week; plans on your other devices stay there/)).toBeTruthy()
   })
 
   it('keeps the planner already in this browser', async () => {
@@ -193,6 +228,124 @@ describe('returning on another device or browser', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Priya' })).toBeTruthy()
     expect(screen.getByLabelText('Your name').value).toBe('Priya Sharma')
+  })
+})
+
+describe('sync between devices', () => {
+  const newer = () => new Date(Date.now() + 1000).toISOString()
+
+  /** Save a new version of Priya's online planner, as another device would. */
+  function saveOnline(data) {
+    const revision = onlinePlanners.get('acc-priya')?.revision ?? 0
+    onlinePlanners.set('acc-priya', { data, revision: revision + 1 })
+  }
+
+  it('opens a new browser with the planner from the account, without the setup form', async () => {
+    signedInAs(PRIYA)
+    const data = createSeedData()
+    data.profile.name = 'Priya S'
+    data.tasks[0].title = 'Revise for the finance exam'
+    saveOnline(data)
+    renderApp('/tasks')
+
+    expect(await screen.findByText('Revise for the finance exam')).toBeTruthy()
+    expect(screen.getByText('Welcome back, Priya')).toBeTruthy()
+    expect(screen.getByText(/Your planner is here from your account/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Create my planner' })).toBeNull()
+    expect(accountService.fetchAccountProfile).not.toHaveBeenCalled()
+    expect(storedPlanner('acc-priya').profile.name).toBe('Priya S')
+  })
+
+  it('shows what was added on another device, and keeps the newer edit from this browser', async () => {
+    signedInAs(PRIYA)
+    const here = createSeedData()
+    here.tasks[0] = { ...here.tasks[0], title: 'Edited in this browser', updatedAt: new Date().toISOString() }
+    window.localStorage.setItem(storageKeyFor('acc-priya'), JSON.stringify(here))
+    const other = structuredClone(here)
+    other.tasks[0] = { ...other.tasks[0], title: 'Older title', updatedAt: '2026-12-01T09:00:00.000Z' }
+    other.tasks.push({ ...here.tasks[0], id: 'from-phone', title: 'Added on my phone', updatedAt: newer() })
+    saveOnline(other)
+    renderApp('/tasks')
+
+    expect(await screen.findByText('Added on my phone')).toBeTruthy()
+    expect(screen.getByText('Edited in this browser')).toBeTruthy()
+    expect(screen.queryByText('Older title')).toBeNull()
+    await waitFor(() => expect(onlinePlanner().tasks.map((task) => task.title)).toContain('Edited in this browser'))
+  })
+
+  it('picks up a change from another device when the page gets focus again', async () => {
+    signedInAs(PRIYA)
+    givePlanner()
+    renderApp('/tasks')
+    await screen.findByRole('heading', { level: 1, name: 'Tasks' })
+    await waitFor(() => expect(onlinePlanner()).not.toBeNull())
+
+    // Meanwhile, on the phone:
+    const fromPhone = onlinePlanner()
+    fromPhone.tasks.push({ ...fromPhone.tasks[0], id: 'phone-task', title: 'Book the seminar room', updatedAt: newer() })
+    saveOnline(fromPhone)
+
+    vi.setSystemTime(new Date(Date.now() + 30_000))
+    act(() => window.dispatchEvent(new Event('focus')))
+    expect(await screen.findByText('Book the seminar room')).toBeTruthy()
+  })
+
+  it('shows the sync state in Settings, and Sync now brings in changes', async () => {
+    signedInAs(PRIYA)
+    givePlanner()
+    renderApp('/settings')
+
+    expect(await screen.findByText('Synced just now')).toBeTruthy()
+    expect(screen.getByText(/the same on every device you sign in on/)).toBeTruthy()
+
+    const fromLaptop = onlinePlanner()
+    fromLaptop.profile = { ...fromLaptop.profile, name: 'Priya from the laptop', updatedAt: newer() }
+    saveOnline(fromLaptop)
+    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }))
+
+    expect((await screen.findAllByText('Priya from the laptop')).length).toBeGreaterThan(0)
+  })
+
+  it('says sync isn’t switched on when the table is missing, and Sync now tries again', async () => {
+    signedInAs(PRIYA)
+    givePlanner()
+    cloud.fetchCloudPlanner.mockRejectedValueOnce(new cloud.SyncNotSetUpError())
+    renderApp('/settings')
+
+    expect(await screen.findByText('Not switched on')).toBeTruthy()
+    expect(screen.getByText(/saved in this browser only/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }))
+    expect(await screen.findByText('Synced just now')).toBeTruthy()
+    expect(onlinePlanner()).not.toBeNull()
+  })
+
+  it('clears the planner in the account too, after confirmation', async () => {
+    signedInAs(PRIYA)
+    givePlanner()
+    renderApp('/settings')
+    await screen.findByText('Synced just now')
+    expect(onlinePlanner().tasks.length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear…' }))
+    expect(screen.getByText(/on every device you sign in on and in your account/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear everything' }))
+
+    await waitFor(() => expect(onlinePlanner().tasks).toEqual([]), { timeout: 4000 })
+    expect(onlinePlanner().resetAt).not.toBeNull()
+  })
+
+  it('sends the last change before signing out', async () => {
+    signedInAs(PRIYA)
+    givePlanner()
+    renderApp('/settings')
+    await screen.findByText('Synced just now')
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Account' })).getByRole('button', { name: 'Sign out' }))
+
+    expect(await screen.findByText('Signed out')).toBeTruthy()
+    expect(onlinePlanner().profile.theme).toBe('dark')
   })
 })
 

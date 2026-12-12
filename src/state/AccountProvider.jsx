@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { LogOut, UserCheck } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
 import { getFirstName, getReturningStart } from '../lib/account.js'
@@ -10,23 +10,45 @@ import {
 } from '../services/accountService.js'
 import { createAccountData, hasAccountData, hasLocalUserData } from '../services/appDataService.js'
 import { isAccountsEnabled, restoreSession, signInWithGoogle, signOut as signOutSession, watchAccount } from '../services/authService.js'
-import { readLastAccount, selectStorageAccount, writeLastAccount } from '../services/storage.js'
+import { readAccountDb, readLastAccount, selectStorageAccount, writeLastAccount } from '../services/storage.js'
+import {
+  flushSync,
+  getSyncStatus,
+  startSync,
+  stopSync,
+  syncNow as syncWithAccount,
+  watchSyncStatus,
+} from '../services/syncService.js'
 import { AccountContext } from './accountContext.js'
 
-/** What the "Welcome back" note says, by how this device's planner started. */
+/** What the "Welcome back" note says, by how this device's planner started (and whether sync works). */
 const RETURNING_NOTES = {
   device: 'We used your saved details and kept the planner already in this browser.',
   sample: 'We used your saved details. This device starts with the sample week; plans on your other devices stay there.',
   fresh: 'We used your saved details. Plans on your other devices stay there for now.',
 }
+const RETURNING_NOTES_WITH_SYNC = {
+  device: 'We used your saved details and kept the planner already in this browser. It now syncs with your account.',
+  sample:
+    'We used your saved details and started with the sample week. Plans from your other devices appear once they open SatsOps again.',
+  fresh: 'We used your saved details. Plans from your other devices appear once they open SatsOps again.',
+}
+
+/** How long opening waits for the first sync before showing this device's copy (it updates when the sync lands). */
+const FIRST_SYNC_WAIT_MS = 2_000
+/** How long signing out waits to send the last changes. */
+const SIGN_OUT_FLUSH_MS = 4_000
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Who is signed in. `status` is:
+ * Who is signed in, and whether their planner is in sync. `status` is:
  *  - 'disabled'   this build has no Supabase project: one local user, no sign-in (tests, local dev)
  *  - 'loading'    finishing a sign-in redirect or restoring the saved session
  *  - 'signed-out' show the sign-in screen
  *  - 'signed-in'  `account` is { id, email, name, avatarUrl }
  * `lastAccount` ({ email, name } or null) is who last signed in on this device.
+ * `syncStatus` is `{ state, lastSyncedAt, message }` from `syncService` ('off' unless signed in).
  */
 export function AccountProvider({ children }) {
   const [isEnabled] = useState(isAccountsEnabled)
@@ -37,6 +59,7 @@ export function AccountProvider({ children }) {
   }))
   const [isRedirecting, setIsRedirecting] = useState(false)
   const [lastAccount, setLastAccount] = useState(() => (isEnabled ? readLastAccount() : null))
+  const syncStatus = useSyncExternalStore(watchSyncStatus, getSyncStatus)
   const { notify } = useToast()
 
   // Actions read the current account through a ref so they can stay stable.
@@ -83,6 +106,12 @@ export function AccountProvider({ children }) {
     }
   }, [isEnabled])
 
+  // Signed out here or in another tab: stop syncing (the planner stays on this device).
+  useEffect(() => {
+    if (session.status !== 'signed-in') stopSync()
+  }, [session.status])
+  useEffect(() => () => stopSync(), [])
+
   /** `{ loginHint }` signs in as a known email; `{ chooseAccount: true }` shows Google's account list. */
   const signIn = useCallback(async ({ loginHint, chooseAccount = false } = {}) => {
     setIsRedirecting(true)
@@ -97,7 +126,9 @@ export function AccountProvider({ children }) {
 
   const signOut = useCallback(async () => {
     try {
+      await Promise.race([flushSync(), wait(SIGN_OUT_FLUSH_MS)]) // send the last changes while still signed in
       await signOutSession()
+      stopSync()
       selectStorageAccount(null)
       setSession({ status: 'signed-out', account: null, error: null })
       notify({ title: 'Signed out', description: 'Your planner is still saved on this device.', icon: LogOut })
@@ -107,9 +138,11 @@ export function AccountProvider({ children }) {
   }, [notify])
 
   /**
-   * Select this account's planner on this device. An account that already has a
-   * saved profile (set up on another device or browser) gets its planner here
-   * from that profile, without the setup form. Resolves with
+   * Select this account's planner on this device and start syncing it with the
+   * account's online copy. On a device with no planner yet, the online copy is
+   * brought here; failing that, an account with a saved profile (set up
+   * elsewhere before sync existed) gets a planner from that profile. Either
+   * way there is no setup form. Resolves with
    * `{ hasPlanner, hasDevicePlanner, savedProfile }`; the form shows only when
    * `hasPlanner` is false.
    */
@@ -117,8 +150,24 @@ export function AccountProvider({ children }) {
     const account = accountRef.current
     selectStorageAccount(account.id)
     recordVisit(account.id).catch(() => {}) // best effort: only the owner's "last seen" column
-    const [hasPlanner, hasDevicePlanner] = await Promise.all([hasAccountData(account.id), hasLocalUserData()])
-    if (hasPlanner) return { hasPlanner, hasDevicePlanner, savedProfile: null }
+    const [hadPlanner, hasDevicePlanner] = await Promise.all([hasAccountData(account.id), hasLocalUserData()])
+    const firstSync = startSync(account.id)
+    if (hadPlanner) {
+      // Open with the latest copy if it comes quickly; otherwise the page updates when it lands.
+      await Promise.race([firstSync, wait(FIRST_SYNC_WAIT_MS)])
+      return { hasPlanner: true, hasDevicePlanner, savedProfile: null }
+    }
+
+    const { state: syncState } = await firstSync
+    if (await hasAccountData(account.id)) {
+      const name = readAccountDb(account.id)?.profile?.name || account.name
+      notify({
+        title: `Welcome back, ${getFirstName({ ...account, name })}`,
+        description: 'Your planner is here from your account, the same as on your other devices.',
+        icon: UserCheck,
+      })
+      return { hasPlanner: true, hasDevicePlanner: false, savedProfile: null }
+    }
 
     // Offline or not set up yet: fall back to the form (it starts from the Google name).
     const savedProfile = await fetchAccountProfile(account.id).catch(() => null)
@@ -128,7 +177,7 @@ export function AccountProvider({ children }) {
         await createAccountData(account.id, { start, details: savedProfile })
         notify({
           title: `Welcome back, ${getFirstName({ ...account, name: savedProfile.name || account.name })}`,
-          description: RETURNING_NOTES[start],
+          description: (syncState === 'synced' ? RETURNING_NOTES_WITH_SYNC : RETURNING_NOTES)[start],
           icon: UserCheck,
         })
         return { hasPlanner: true, hasDevicePlanner: false, savedProfile }
@@ -148,18 +197,23 @@ export function AccountProvider({ children }) {
 
   const sendFeedback = useCallback((values, context) => sendFeedbackRecord(values, context), [])
 
+  /** Sync with the account now (Settings). Resolves with the sync status. */
+  const syncNow = useCallback(() => syncWithAccount(), [])
+
   const value = useMemo(
     () => ({
       ...session,
       lastAccount,
       isRedirecting,
+      syncStatus,
       signIn,
       signOut,
       openWorkspace,
       createPlanner,
       sendFeedback,
+      syncNow,
     }),
-    [session, lastAccount, isRedirecting, signIn, signOut, openWorkspace, createPlanner, sendFeedback],
+    [session, lastAccount, isRedirecting, syncStatus, signIn, signOut, openWorkspace, createPlanner, sendFeedback, syncNow],
   )
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>

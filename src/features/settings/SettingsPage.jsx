@@ -8,7 +8,9 @@ import {
   Monitor,
   Moon,
   Palette,
+  RefreshCw,
   RotateCcw,
+  RotateCw,
   Sun,
   UserRound,
 } from 'lucide-react'
@@ -19,9 +21,11 @@ import { Avatar } from '../../components/ui/Avatar.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Card, CardHeader } from '../../components/ui/Card.jsx'
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx'
+import { useNow } from '../../hooks/useNow.js'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
 import { OCCUPATION_LABELS } from '../../lib/account.js'
 import { formatTime } from '../../lib/dates.js'
+import { describeSyncStatus } from '../../lib/syncStatus.js'
 import { useAccount, useAppActions, useProfile } from '../../state/hooks.js'
 
 const THEME_OPTIONS = [
@@ -106,6 +110,33 @@ function AccountCard() {
   )
 }
 
+/** Whether the planner is in sync with the account, with Sync now (signed in only). */
+function SyncRow() {
+  const { syncStatus, syncNow } = useAccount()
+  const now = useNow(30_000)
+  const { label, description, action, isBusy } = describeSyncStatus(syncStatus, now)
+
+  return (
+    <SettingRow label="Sync" description={description}>
+      <div className="flex items-center gap-3">
+        <span role="status" className="text-[13px] font-medium text-ink-muted">
+          {label}
+        </span>
+        {action === 'reload' && (
+          <Button size="sm" icon={RotateCw} onClick={() => window.location.reload()}>
+            Reload page
+          </Button>
+        )}
+        {action === 'sync' && (
+          <Button size="sm" icon={RefreshCw} onClick={syncNow} disabled={isBusy}>
+            Sync now
+          </Button>
+        )}
+      </div>
+    </SettingRow>
+  )
+}
+
 export function SettingsPage() {
   usePageTitle('Settings')
   const profile = useProfile()
@@ -121,7 +152,7 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Settings" description="Appearance, profile and data for this device." />
+      <PageHeader title="Settings" description="Appearance, profile and your data." />
 
       <AccountCard />
 
@@ -154,22 +185,21 @@ export function SettingsPage() {
       <Card aria-labelledby="data-title">
         <CardHeader icon={Database} title="Data" titleId="data-title" />
         <div className="divide-y divide-line border-t border-line">
-          <SettingRow
-            label="Storage"
-            description={
-              isSignedIn
-                ? 'Your planner is saved in this browser, separately for each account. Cloud sync arrives in Phase 6.'
-                : 'Your data is saved in this browser only. Cloud sync arrives in Phase 6.'
-            }
-          >
-            <span className="text-[13px] font-medium text-ink-muted">This device</span>
-          </SettingRow>
+          {isSignedIn ? (
+            <SyncRow />
+          ) : (
+            <SettingRow label="Storage" description="Your data is saved in this browser only.">
+              <span className="text-[13px] font-medium text-ink-muted">This device</span>
+            </SettingRow>
+          )}
           <ConfirmActionRow
             label="Reset sample data"
             description="Restore the original demo tasks, habits, goals and XP."
-            warning={`This replaces all tasks, habits, goals and XP with the original sample data. Your ${
-              isSignedIn ? 'profile and theme are' : 'theme is'
-            } kept.`}
+            warning={
+              isSignedIn
+                ? 'This replaces all tasks, habits, goals and XP with the original sample data, on every device you sign in on. Your profile and theme are kept.'
+                : 'This replaces all tasks, habits, goals and XP with the original sample data. Your theme is kept.'
+            }
             buttonLabel="Reset…"
             confirmLabel="Reset data"
             icon={RotateCcw}
@@ -179,7 +209,7 @@ export function SettingsPage() {
             <ConfirmActionRow
               label="Clear everything"
               description="Start with an empty planner and add your own classes, exams and tasks."
-              warning="This removes every class, exam, task, habit, goal and all XP. Your profile and theme are kept."
+              warning="This removes every class, exam, task, habit, goal and all XP, on every device you sign in on and in your account. Your profile and theme are kept."
               buttonLabel="Clear…"
               confirmLabel="Clear everything"
               icon={Eraser}

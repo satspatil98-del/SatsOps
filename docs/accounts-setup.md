@@ -1,10 +1,12 @@
-# Setting up Google sign-in and feedback
+# Setting up Google sign-in, feedback and sync
 
-This guide turns on **Continue with Google** and **Send feedback** for the live link. It takes about 15 minutes in two websites: Supabase, which stores accounts and feedback, and Google Cloud, which provides the Google sign-in. Both are free at this size.
+This guide turns on **Continue with Google**, **Send feedback** and **sync between devices** for the live link. It takes about 15 minutes in two websites: Supabase, which stores accounts and feedback, and Google Cloud, which provides the Google sign-in. Both are free at this size.
 
 Until it is done, the live app works as before: no sign-in, sample data, everything kept in the browser.
 
 **What you will hand over at the end:** two values, the **Project URL** and the **publishable key**. Both are public by design: they ship inside the web page, and the database rules (Row-Level Security) decide what anyone can read or write.
+
+**Already set up sign-in before sync existed?** Only step 6 is new: run `supabase/schema.sql` again (see [Turning on sync](#turning-on-sync)).
 
 **Never share or commit:** the Supabase `service_role` / secret key, the database password, or the Google **client secret**. The client secret goes only into Supabase (step 3).
 
@@ -89,7 +91,7 @@ The `**` lets sign-in return to whichever page someone opened, for example a sha
 1. Open **SQL Editor** → **New query**.
 2. Open [`supabase/schema.sql`](../supabase/schema.sql) in this repository, copy all of it, paste it in and click **Run**. It should say "Success. No rows returned".
 
-This creates two tables, `profiles` and `feedback`, and the rules that protect them: each person can read and change only their own profile, and can send feedback but never read anyone else's. You, as the project owner, see everything in the dashboard. Running it again is safe.
+This creates three tables, `profiles`, `feedback` and `planners`, and the rules that protect them: each person can read and change only their own profile and planner, and can send feedback but never read anyone else's. You, as the project owner, see everything in the dashboard. Running it again is safe.
 
 ## 7. Send the two values
 
@@ -114,11 +116,20 @@ Coming back is quicker:
 - **After signing out:** the sign-in screen shows **Continue as <their name>** and goes straight through Google. **Use another Google account** is there to switch.
 - **A new phone or browser:** they sign in once, and the app recognises their email: no setup form, just a "Welcome back" note.
 
-Each person's planner stays on their own phone or laptop for now. Syncing it between devices comes later in Phase 6.
+Each person's planner is the same on every phone and browser they sign in on: a change syncs to their account within a few seconds, and other devices pick it up when the app is opened, brought back into view, or within a minute while it is open. It also works offline: changes wait on the device and sync once it is back online. **Settings → Data → Sync** shows when it last synced and has a **Sync now** button.
+
+## Turning on sync
+
+If sign-in was set up before sync existed, the `planners` table is missing and **Settings → Sync** says **Not switched on**; the app keeps working, with each planner saved in its browser only. To turn sync on:
+
+1. Supabase → **SQL Editor** → **New query**.
+2. Paste all of [`supabase/schema.sql`](../supabase/schema.sql) again and click **Run**. It only adds what is missing ("Success. No rows returned").
+3. Reload the app. The first sync on each device combines what that browser has with the account's copy, so everything added in either browser appears in both.
 
 ## Reading sign-ups and feedback
 
 - **Who signed up:** Supabase → **Table Editor → profiles** (name, email, occupation, course or role, day hours, when they last opened the app). **Authentication → Users** lists every Google account that signed in.
+- **Planners:** **Table Editor → planners** holds each account's planner as one `data` value. You can see what people plan here (the privacy policy says so); please only open it to fix a problem someone reports.
 - **Feedback:** **Table Editor → feedback** (rating 1–5, comment, page, device, app version).
 - **Feedback with names:** in the **SQL Editor**, run:
   ```sql
@@ -127,7 +138,7 @@ Each person's planner stays on their own phone or laptop for now. Syncing it bet
   order by f.created_at desc;
   ```
   Use the download button under the results to get a CSV for Excel or Google Sheets.
-- **Deleting someone's account** (the privacy policy promises this on request): **Authentication → Users** → the ⋯ menu on their row → **Delete user**. Their profile and feedback are deleted with it.
+- **Deleting someone's account** (the privacy policy promises this on request): **Authentication → Users** → the ⋯ menu on their row → **Delete user**. Their profile, planner and feedback are deleted with it.
 
 ## If something goes wrong
 
@@ -139,6 +150,8 @@ Each person's planner stays on their own phone or laptop for now. Syncing it bet
 | SatsOps says "Google sign-in isn't set up correctly yet" | Step 4 (Google switched on and saved) and step 5 (Site URL and Redirect URL) |
 | After choosing an account you land on the Supabase page or a blank page | Step 5: the Redirect URL must end in `/SatsOps/**` |
 | Setup screen says it couldn't save | Step 6: run `schema.sql` |
+| **Settings → Sync** says **Not switched on** | [Turning on sync](#turning-on-sync): run `schema.sql` again, then reload |
+| **Settings → Sync** says **Update needed** | A newer version of the app saved the planner: reload the page |
 | Sign-in stopped working after a quiet week | Free Supabase projects pause after 7 days without use. Open the project in Supabase and click **Restore** |
 
 ## For developers: running with sign-in locally

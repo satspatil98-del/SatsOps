@@ -1,0 +1,279 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createEmptyData, SCHEMA_VERSION } from '../data/seed.js'
+import * as cloud from './cloudPlannerService.js'
+import { clearAllData, watchPlannerChanges } from './appDataService.js'
+import { insertItem, readAccountDb, removeWhere, selectStorageAccount, writeAccountDb } from './storage.js'
+import { flushSync, getSyncStatus, startSync, stopSync, syncNow } from './syncService.js'
+
+/** Each account's online copy, kept in memory: no request leaves the test. */
+const rows = new Map()
+
+vi.mock('./cloudPlannerService.js', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    fetchCloudPlanner: vi.fn(),
+    fetchCloudRevision: vi.fn(),
+    createCloudPlanner: vi.fn(),
+    updateCloudPlanner: vi.fn(),
+  }
+})
+
+const ACCOUNT = 'acc-priya'
+
+/** Priya's online copy (`{ data, revision }` or null). */
+const online = {
+  get row() {
+    return rows.get(ACCOUNT) ?? null
+  },
+  set row(value) {
+    rows.set(ACCOUNT, value)
+  },
+}
+const copy = (value) => structuredClone(value)
+const TASK_FIELDS = { title: 'Task', priority: 3, dueDate: null, completedAt: null, userId: 'local-user' }
+
+function newTask(title, minutesAgo = 10) {
+  const at = new Date(Date.now() - minutesAgo * 60_000).toISOString()
+  return { ...TASK_FIELDS, id: crypto.randomUUID(), title, createdAt: at, updatedAt: at }
+}
+
+function plannerWith(...tasks) {
+  const data = createEmptyData()
+  data.profile.name = 'Priya'
+  data.tasks = tasks
+  return data
+}
+
+/** Put a planner on "this device" for the account. */
+const onThisDevice = (data) => window.localStorage.setItem(`satsops:v1:${ACCOUNT}`, JSON.stringify(data))
+const deviceTitles = () => readAccountDb(ACCOUNT).tasks.map((task) => task.title).sort()
+const onlineTitles = () => online.row.data.tasks.map((task) => task.title).sort()
+
+beforeEach(() => {
+  rows.clear()
+  cloud.fetchCloudPlanner.mockImplementation(async (id) => (rows.has(id) ? copy(rows.get(id)) : null))
+  cloud.fetchCloudRevision.mockImplementation(async (id) => rows.get(id)?.revision ?? null)
+  cloud.createCloudPlanner.mockImplementation(async (id, data) => {
+    if (rows.has(id)) throw new cloud.PlannerConflictError()
+    rows.set(id, { data: copy(data), revision: 1 })
+    return 1
+  })
+  cloud.updateCloudPlanner.mockImplementation(async (id, data, revision) => {
+    if (rows.get(id)?.revision !== revision) throw new cloud.PlannerConflictError()
+    rows.set(id, { data: copy(data), revision: revision + 1 })
+    return revision + 1
+  })
+  selectStorageAccount(ACCOUNT)
+})
+
+afterEach(() => {
+  stopSync()
+  vi.useRealTimers()
+})
+
+describe('first sync', () => {
+  it('uploads this device’s planner when the account has no online copy yet', async () => {
+    onThisDevice(plannerWith(newTask('Essay')))
+    const status = await startSync(ACCOUNT)
+    expect(status.state).toBe('synced')
+    expect(onlineTitles()).toEqual(['Essay'])
+    expect(cloud.createCloudPlanner).toHaveBeenCalledOnce()
+  })
+
+  it('brings the online copy to a device that has no planner, and tells the open page', async () => {
+    online.row = { data: plannerWith(newTask('Finance exam prep')), revision: 4 }
+    const onChange = vi.fn()
+    const stop = watchPlannerChanges(onChange)
+
+    await startSync(ACCOUNT)
+    stop()
+
+    expect(deviceTitles()).toEqual(['Finance exam prep'])
+    expect(onChange).toHaveBeenCalledOnce()
+    expect(cloud.updateCloudPlanner).not.toHaveBeenCalled() // nothing new to upload
+  })
+
+  it('combines what each browser had, everywhere', async () => {
+    online.row = { data: plannerWith(newTask('Added in Chrome')), revision: 2 }
+    onThisDevice(plannerWith(newTask('Added in Firefox')))
+
+    await startSync(ACCOUNT)
+
+    expect(deviceTitles()).toEqual(['Added in Chrome', 'Added in Firefox'])
+    expect(onlineTitles()).toEqual(['Added in Chrome', 'Added in Firefox'])
+    expect(online.row.revision).toBe(3)
+  })
+
+  it('does nothing while neither side has a planner (setup form still open)', async () => {
+    expect((await startSync(ACCOUNT)).state).toBe('synced')
+    expect(readAccountDb(ACCOUNT)).toBeNull()
+    expect(online.row).toBeNull()
+    expect(rows.size).toBe(0)
+  })
+
+  it('upgrades an older planner on this device before combining', async () => {
+    const old = plannerWith(newTask('From before sync'))
+    delete old.deletions
+    delete old.resetAt
+    onThisDevice({ ...old, schemaVersion: 3 })
+    await startSync(ACCOUNT)
+    expect(readAccountDb(ACCOUNT).schemaVersion).toBe(SCHEMA_VERSION)
+    expect(online.row.data.deletions).toEqual({})
+  })
+})
+
+describe('after a change', () => {
+  it('uploads about 1.5 seconds later, not on every keystroke', async () => {
+    vi.useFakeTimers()
+    onThisDevice(plannerWith())
+    await startSync(ACCOUNT)
+
+    await insertItem('tasks', newTask('Call mentor'))
+    await insertItem('tasks', newTask('Book room'))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(onlineTitles()).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(600)
+    expect(onlineTitles()).toEqual(['Book room', 'Call mentor'])
+    expect(cloud.updateCloudPlanner).toHaveBeenCalledOnce()
+  })
+
+  it('only checks the revision when nothing changed on either side', async () => {
+    onThisDevice(plannerWith(newTask('Essay')))
+    await startSync(ACCOUNT)
+    expect(cloud.fetchCloudPlanner).toHaveBeenCalledOnce()
+
+    window.dispatchEvent(new Event('online')) // a routine check
+    await flushSync()
+    expect(cloud.fetchCloudRevision).toHaveBeenCalledOnce()
+    expect(cloud.fetchCloudPlanner).toHaveBeenCalledOnce() // no download
+
+    const fromPhone = copy(online.row.data)
+    fromPhone.tasks.push(newTask('From the phone'))
+    online.row = { data: fromPhone, revision: online.row.revision + 1 }
+    window.dispatchEvent(new Event('online'))
+    await flushSync()
+    expect(cloud.fetchCloudPlanner).toHaveBeenCalledTimes(2)
+    expect(deviceTitles()).toEqual(['Essay', 'From the phone'])
+  })
+
+  it('sends waiting changes straight away when asked (before signing out)', async () => {
+    vi.useFakeTimers()
+    onThisDevice(plannerWith())
+    await startSync(ACCOUNT)
+    await insertItem('tasks', newTask('Last change'))
+    await flushSync()
+    expect(onlineTitles()).toEqual(['Last change'])
+  })
+
+  it('removes a deleted item on the other devices instead of bringing it back', async () => {
+    const deck = newTask('Deck')
+    online.row = { data: plannerWith(newTask('Essay'), deck), revision: 1 }
+    await startSync(ACCOUNT)
+
+    await removeWhere('tasks', (task) => task.id === deck.id)
+    await syncNow()
+
+    expect(onlineTitles()).toEqual(['Essay'])
+    expect(Object.keys(online.row.data.deletions)).toEqual([`tasks:${deck.id}`])
+  })
+
+  it('combines and retries when another device saved at the same moment', async () => {
+    const theirs = newTask('Theirs')
+    onThisDevice(plannerWith(newTask('Mine')))
+    online.row = { data: plannerWith(theirs), revision: 1 }
+    // The other device saves between our download and our upload.
+    cloud.fetchCloudPlanner.mockImplementationOnce(async () => {
+      const seen = copy(online.row)
+      online.row = { data: plannerWith(theirs, newTask('Theirs, later')), revision: 2 }
+      return seen
+    })
+
+    expect((await startSync(ACCOUNT)).state).toBe('synced')
+    expect(cloud.updateCloudPlanner).toHaveBeenCalledTimes(2)
+    expect(onlineTitles()).toEqual(['Mine', 'Theirs', 'Theirs, later'])
+    expect(deviceTitles()).toEqual(['Mine', 'Theirs', 'Theirs, later'])
+  })
+
+  it('after Clear everything on one device, the other drops what it had', async () => {
+    // Laptop: clear everything and sync.
+    onThisDevice(plannerWith(newTask('Old essay', 60)))
+    await startSync(ACCOUNT)
+    await clearAllData()
+    await syncNow()
+    expect(onlineTitles()).toEqual([])
+    stopSync()
+
+    // Phone: still has the old planner; it syncs next.
+    onThisDevice(plannerWith(newTask('Old essay', 60), newTask('Old deck', 60)))
+    await startSync(ACCOUNT)
+    expect(deviceTitles()).toEqual([])
+    expect(onlineTitles()).toEqual([])
+  })
+})
+
+describe('when sync can’t run', () => {
+  it('says so when the planners table isn’t set up, and stops trying until asked', async () => {
+    onThisDevice(plannerWith(newTask('Essay')))
+    cloud.fetchCloudPlanner.mockRejectedValue(new cloud.SyncNotSetUpError())
+
+    expect((await startSync(ACCOUNT)).state).toBe('not-set-up')
+    await insertItem('tasks', newTask('More'))
+    await syncNow()
+    expect(cloud.fetchCloudPlanner).toHaveBeenCalledTimes(2) // only the first sync and Sync now
+    expect(deviceTitles()).toEqual(['Essay', 'More'])
+  })
+
+  it('never overwrites an online copy saved by a newer version', async () => {
+    onThisDevice(plannerWith(newTask('Essay')))
+    online.row = { data: { ...plannerWith(), schemaVersion: SCHEMA_VERSION + 1 }, revision: 9 }
+
+    const status = await startSync(ACCOUNT)
+    expect(status.state).toBe('outdated')
+    expect(cloud.updateCloudPlanner).not.toHaveBeenCalled()
+    expect(deviceTitles()).toEqual(['Essay'])
+  })
+
+  it('waits offline and syncs when the device is back online', async () => {
+    onThisDevice(plannerWith(newTask('Written offline')))
+    cloud.fetchCloudPlanner.mockRejectedValueOnce(new Error('We couldn’t load your planner: TypeError: Failed to fetch'))
+
+    expect((await startSync(ACCOUNT)).state).toBe('offline')
+    window.dispatchEvent(new Event('online'))
+    await flushSync()
+    expect(getSyncStatus().state).toBe('synced')
+    expect(onlineTitles()).toEqual(['Written offline'])
+  })
+
+  it('reports other failures with their reason', async () => {
+    onThisDevice(plannerWith())
+    cloud.fetchCloudPlanner.mockRejectedValueOnce(new Error('We couldn’t load your planner: JWT expired'))
+    expect(await startSync(ACCOUNT)).toMatchObject({ state: 'error', message: 'We couldn’t load your planner: JWT expired' })
+  })
+
+  it('writes nothing after it is stopped (signed out mid-sync)', async () => {
+    online.row = { data: plannerWith(newTask('Theirs')), revision: 1 }
+    let release
+    cloud.fetchCloudPlanner.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(copy(online.row)))))
+
+    const first = startSync(ACCOUNT)
+    await vi.waitFor(() => expect(release).toBeTypeOf('function')) // the download is in flight
+    stopSync()
+    release()
+    await first
+
+    expect(readAccountDb(ACCOUNT)).toBeNull()
+    expect(getSyncStatus().state).toBe('off')
+  })
+
+  it('switching accounts syncs only the new account', async () => {
+    writeAccountDb('acc-other', plannerWith(newTask('Other person’s task')))
+    onThisDevice(plannerWith(newTask('Priya’s task')))
+    await startSync('acc-other')
+    await startSync(ACCOUNT)
+    expect(onlineTitles()).toEqual(['Priya’s task'])
+    expect(rows.get('acc-other').data.tasks.map((task) => task.title)).toEqual(['Other person’s task'])
+    expect(cloud.createCloudPlanner.mock.calls.map(([id]) => id)).toEqual(['acc-other', ACCOUNT])
+  })
+})

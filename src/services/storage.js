@@ -1,7 +1,9 @@
+import { recordChanges } from '../lib/plannerSync.js'
+
 /**
  * localStorage-backed repository. The ONLY module that touches browser storage
- * (Supabase's own session aside). In Phase 6 this is replaced by Supabase;
- * services keep their async signatures.
+ * (Supabase's own session aside). Signed in, `syncService` keeps this copy and
+ * the account's online copy the same.
  */
 
 /** Key of the single local user's data (no accounts, and data saved before accounts existed). */
@@ -32,13 +34,30 @@ function readKey(key) {
   }
 }
 
+const writeListeners = new Set()
+
+/**
+ * Call `listener({ accountId, origin })` after every planner write on this page.
+ * `origin` is 'app' for the person's own changes and 'sync' for copies brought
+ * in from the account's other devices. Returns an unsubscribe function.
+ */
+export function watchDbWrites(listener) {
+  writeListeners.add(listener)
+  return () => writeListeners.delete(listener)
+}
+
+function save(accountId, db, origin) {
+  window.localStorage.setItem(storageKeyFor(accountId), JSON.stringify(db))
+  for (const listener of writeListeners) listener({ accountId, origin })
+  return db
+}
+
 export function readDb() {
   return readKey(activeKey)
 }
 
 export function writeDb(db) {
-  window.localStorage.setItem(activeKey, JSON.stringify(db))
-  return db
+  return save(getStorageAccount(), db, 'app')
 }
 
 export function clearDb() {
@@ -63,11 +82,18 @@ export function clearLocalUserDb() {
 /** Which account's data is selected (null = the local user). */
 export const getStorageAccount = () => (activeKey === STORAGE_KEY ? null : activeKey.slice(STORAGE_KEY.length + 1))
 
-/** Save a planner for an account without selecting it. */
-export function writeAccountDb(accountId, db) {
-  window.localStorage.setItem(storageKeyFor(accountId), JSON.stringify(db))
-  return db
+/** An account's planner on this device (selected or not), or null. */
+export function readAccountDb(accountId) {
+  return readKey(storageKeyFor(accountId))
 }
+
+/** Save a planner for an account without selecting it. `origin`: see `watchDbWrites`. */
+export function writeAccountDb(accountId, db, origin = 'app') {
+  return save(accountId, db, origin)
+}
+
+/** The localStorage key of the selected planner, to recognise changes made in another tab. */
+export const getStorageKey = () => activeKey
 
 /** The theme last used on this device, or null. */
 export function readThemeHint() {
@@ -103,11 +129,16 @@ export function writeLastAccount({ email, name }) {
   }
 }
 
-/** Read, apply `mutate(db)` (which returns the value to resolve with), then persist. */
+/**
+ * Read, apply `mutate(db)` (which returns the value to resolve with), then persist.
+ * Changed items are stamped and removed ones noted, so other devices can follow (`recordChanges`).
+ */
 export function updateDb(mutate) {
   const db = readDb()
   if (!db) throw new Error('SatsOps data has not been initialised.')
+  const before = structuredClone(db)
   const result = mutate(db)
+  recordChanges(before, db)
   writeDb(db)
   return result
 }

@@ -33,7 +33,7 @@ describe('migrate', () => {
       fixedEvents: [{ id: 'f1', source: 'manual' }],
     }
     const migrated = migrate(v2)
-    expect(migrated.schemaVersion).toBe(3)
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION)
     expect(migrated.tasks.map(({ source, sourceFile }) => [source, sourceFile])).toEqual([
       ['photo', null],
       ['manual', null],
@@ -43,6 +43,11 @@ describe('migrate', () => {
       ['manual', null],
     ])
     expect(migrated.fixedEvents[0]).toEqual({ id: 'f1', source: 'manual', sourceFile: null })
+  })
+
+  it('upgrades v3 data so sync can remember deletions and resets', () => {
+    const v3 = { schemaVersion: 3, tasks: [{ id: 't1' }] }
+    expect(migrate(v3)).toEqual({ schemaVersion: 4, tasks: [{ id: 't1' }], deletions: {}, resetAt: null })
   })
 
   it('returns current data unchanged (same object)', () => {
@@ -132,6 +137,7 @@ describe('accounts on this device', () => {
 
     const sample = await resetToSampleData()
     expect(sample.tasks.length).toBeGreaterThan(0)
+    expect(sample.resetAt).toEqual(expect.any(String)) // other devices drop what they had before
     expect(sample.profile).toMatchObject(details)
 
     const cleared = await clearAllData()

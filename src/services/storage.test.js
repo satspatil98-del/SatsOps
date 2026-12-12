@@ -1,5 +1,18 @@
-import { describe, expect, it } from 'vitest'
-import { LAST_ACCOUNT_KEY, readLastAccount, writeLastAccount } from './storage.js'
+import { describe, expect, it, vi } from 'vitest'
+import { createEmptyData } from '../data/seed.js'
+import {
+  insertItem,
+  LAST_ACCOUNT_KEY,
+  patchItem,
+  readDb,
+  readLastAccount,
+  removeWhere,
+  selectStorageAccount,
+  watchDbWrites,
+  writeAccountDb,
+  writeDb,
+  writeLastAccount,
+} from './storage.js'
 
 describe('last account on this device', () => {
   it('is empty until someone signs in', () => {
@@ -19,5 +32,37 @@ describe('last account on this device', () => {
     expect(readLastAccount()).toBeNull()
     window.localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ email: 'priya@example.com', name: 42 }))
     expect(readLastAccount()).toEqual({ email: 'priya@example.com', name: '' })
+  })
+})
+
+describe('planner writes', () => {
+  const task = (id) => ({ id, title: id, createdAt: '2026-12-01T09:00:00.000Z', updatedAt: '2026-12-01T09:00:00.000Z' })
+
+  it('notes deleted items and stamps changed ones, so other devices can follow', async () => {
+    writeDb({ ...createEmptyData(), tasks: [task('a'), task('b')] })
+    await patchItem('tasks', 'a', { title: 'Essay draft' })
+    await removeWhere('tasks', (item) => item.id === 'b')
+
+    const db = readDb()
+    expect(db.tasks.map((item) => item.title)).toEqual(['Essay draft'])
+    expect(db.tasks[0].updatedAt > '2026-12-01T09:00:00.000Z').toBe(true)
+    expect(Object.keys(db.deletions)).toEqual(['tasks:b'])
+  })
+
+  it('tells listeners which account changed and whether sync did it', async () => {
+    const listener = vi.fn()
+    const stop = watchDbWrites(listener)
+    selectStorageAccount('acc-1')
+    writeDb(createEmptyData())
+    await insertItem('tasks', task('a'))
+    writeAccountDb('acc-2', createEmptyData(), 'sync')
+    stop()
+    writeDb(createEmptyData())
+
+    expect(listener.mock.calls.map(([change]) => change)).toEqual([
+      { accountId: 'acc-1', origin: 'app' },
+      { accountId: 'acc-1', origin: 'app' },
+      { accountId: 'acc-2', origin: 'sync' },
+    ])
   })
 })

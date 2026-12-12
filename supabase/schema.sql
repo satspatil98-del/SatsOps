@@ -1,12 +1,14 @@
--- SatsOps accounts and feedback (Phase 6a).
+-- SatsOps accounts, feedback and planner sync.
 -- Run once in your Supabase project: SQL Editor → New query → paste → Run.
 -- Safe to run again: it only creates what is missing.
 --
 -- profiles: one row per person who signed in (name, what they do, day hours).
 -- feedback: ratings and comments sent from the app.
--- Row-Level Security: people can read and change only their own profile, and
--- can send feedback but never read anyone's. You (the project owner) see
--- everything in the Table Editor.
+-- planners: each account's planner (classes, exams, tasks, habits, goals, XP),
+--   so it is the same on every device the person signs in on.
+-- Row-Level Security: people can read and change only their own profile and
+-- planner, and can send feedback but never read anyone's. You (the project
+-- owner) see everything in the Table Editor.
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
@@ -62,6 +64,41 @@ create policy "Update own profile" on public.profiles
 drop policy if exists "Send feedback" on public.feedback;
 create policy "Send feedback" on public.feedback
   for insert to authenticated with check ((select auth.uid()) = user_id);
+
+-- ------------------------------------------------------------ planner sync
+-- One row per account. `data` is the whole planner as the app stores it;
+-- `revision` goes up by one on every save, so two devices saving at the same
+-- moment never overwrite each other (the app combines and retries).
+
+create table if not exists public.planners (
+  user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  data jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) <= 5242880),
+  schema_version smallint not null default 1,
+  revision bigint not null default 1 check (revision >= 1),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.planners enable row level security;
+
+revoke all on public.planners from anon, authenticated;
+grant select, insert, update, delete on public.planners to authenticated;
+
+drop policy if exists "Read own planner" on public.planners;
+create policy "Read own planner" on public.planners
+  for select to authenticated using ((select auth.uid()) = user_id);
+
+drop policy if exists "Create own planner" on public.planners;
+create policy "Create own planner" on public.planners
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Update own planner" on public.planners;
+create policy "Update own planner" on public.planners
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Delete own planner" on public.planners;
+create policy "Delete own planner" on public.planners
+  for delete to authenticated using ((select auth.uid()) = user_id);
 
 -- To read feedback with names (run in the SQL Editor, not from the app):
 --   select f.created_at, p.name, p.email, f.rating, f.message, f.page, f.device
