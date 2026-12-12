@@ -144,6 +144,7 @@ Spelling: UI copy uses **British English** ("organise", "colour"). Code identifi
 - Pushing to `main` runs `.github/workflows/deploy.yml`: lint, tests, `npm run build` with `BASE_PATH=/<repo>/`, then GitHub Pages. A failed check means nothing is published.
 - The app must work from a sub-path. Use `import.meta.env.BASE_URL` for files in `public/`, router links for pages, and never a hard-coded `/…` URL. `src/lib/routing.js` sets the router's basename (it also accepts the address in lower case). `404.html` is a copy of `index.html`, so deep links load the app.
 - To check a sub-path build locally: `BASE_PATH=/SatsOps/ npm run build`, then serve `dist/` under `/SatsOps/`.
+- Every deploy renames the code files, so a page opened before a deploy can't load the parts fetched on demand (the photo and PDF readers). Where an on-demand `import()` can fail, check `isOutdatedAppError` (`lib/appUpdate.js`) and offer **Reload page** instead of showing the raw browser error (see `CaptureDialog`).
 - The build also gets `SITE_URL` (absolute link-preview URLs in `index.html`, replaced by a small plugin in `vite.config.js`), `VITE_APP_VERSION` (the commit id, sent with feedback) and the two Supabase values. Only the Project URL and the **publishable** key may go in the workflow or the page.
 
 ## Git
