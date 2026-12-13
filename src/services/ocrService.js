@@ -4,6 +4,7 @@
  * engine + English model are self-hosted under /ocr (see scripts/copy-ocr-assets.mjs).
  */
 
+import { diagnosePhoto, PhotoError } from '../lib/photoFile.js'
 import { removeRuledLines } from '../lib/ruledLines.js'
 import { estimateSkew, flattenShading, localMeans, toInkMask, toLuminance } from '../lib/imageInk.js'
 import { findInk, findTableGrid, isOnlyRule, median } from '../lib/tableGrid.js'
@@ -52,11 +53,45 @@ async function getWorker() {
   return workerPromise
 }
 
+/**
+ * Decode a photo, turned the right way up. When createImageBitmap refuses it, an
+ * <img> often still opens it (a partly saved JPEG, for one). When neither can,
+ * the photo's own bytes say why, so the user is told what to do.
+ * @returns {Promise<{ image: ImageBitmap | HTMLImageElement, width: number, height: number, release: () => void }>}
+ */
+async function openImage(file) {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file)
+      return { image: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close?.() }
+    } catch {
+      // Try an <img> below.
+    }
+  }
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error('The picture has no size.')
+    return { image, width: image.naturalWidth, height: image.naturalHeight, release: () => URL.revokeObjectURL(url) }
+  } catch {
+    URL.revokeObjectURL(url)
+  }
+  let head
+  try {
+    head = new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer())
+  } catch {
+    throw new PhotoError('unreadable')
+  }
+  throw diagnosePhoto(head)
+}
+
 /** The image on a white canvas, scaled by `scale` and turned by `degrees` (clockwise) about its centre. */
-function drawOnCanvas(bitmap, scale, degrees = 0) {
+function drawOnCanvas(photo, scale, degrees = 0) {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
+  canvas.width = Math.max(1, Math.round(photo.width * scale))
+  canvas.height = Math.max(1, Math.round(photo.height * scale))
   const context = canvas.getContext('2d', { willReadFrequently: true })
   context.fillStyle = '#fff' // flatten transparency onto white
   context.fillRect(0, 0, canvas.width, canvas.height)
@@ -66,18 +101,18 @@ function drawOnCanvas(bitmap, scale, degrees = 0) {
     context.rotate((degrees * Math.PI) / 180)
     context.translate(-canvas.width / 2, -canvas.height / 2)
   }
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  context.drawImage(photo.image, 0, 0, canvas.width, canvas.height)
   context.setTransform(1, 0, 0, 1, 0, 0)
   return { canvas, context }
 }
 
 /** Scale the image so text is a comfortable size for OCR (upscale small screenshots, shrink huge photos). */
 async function prepareImage(file) {
-  const bitmap = await createImageBitmap(file)
-  const longest = Math.max(bitmap.width, bitmap.height)
+  const photo = await openImage(file)
+  const longest = Math.max(photo.width, photo.height)
   const scale = longest > MAX_SIDE ? MAX_SIDE / longest : longest < SMALL_SIDE ? 2 : 1
-  const { canvas, context } = drawOnCanvas(bitmap, scale)
-  bitmap.close?.()
+  const { canvas, context } = drawOnCanvas(photo, scale)
+  photo.release()
   // Table borders make OCR skip whole rows; erase them first.
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
   if (removeRuledLines(pixels.data, canvas.width, canvas.height) > 0) context.putImageData(pixels, 0, 0)
@@ -157,10 +192,10 @@ function lineText(line) {
  * @returns {Promise<{ before: string, rows: string[][], after: string } | null>} null when there is no ruled table
  */
 export async function recognizeTable(file, { onProgress } = {}) {
-  const bitmap = await createImageBitmap(file)
-  const longest = Math.max(bitmap.width, bitmap.height)
+  const photo = await openImage(file)
+  const longest = Math.max(photo.width, photo.height)
   const photoScale = longest > MAX_SIDE ? MAX_SIDE / longest : 1
-  let { canvas, context } = drawOnCanvas(bitmap, photoScale)
+  let { canvas, context } = drawOnCanvas(photo, photoScale)
   const { width, height } = canvas
   const look = () => {
     const pixels = context.getImageData(0, 0, width, height)
@@ -172,10 +207,10 @@ export async function recognizeTable(file, { onProgress } = {}) {
   // A photo of a page is rarely straight: turn it level so ruled lines run along pixel rows.
   const skew = estimateSkew(page.mask, width, height)
   if (Math.abs(skew) >= 0.2) {
-    ;({ canvas, context } = drawOnCanvas(bitmap, photoScale, -skew))
+    ;({ canvas, context } = drawOnCanvas(photo, photoScale, -skew))
     page = look()
   }
-  bitmap.close?.()
+  photo.release()
   const { pixels, mask } = page
   const grid = findTableGrid(mask, width, height)
   if (!grid) return null

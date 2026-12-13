@@ -31,13 +31,18 @@ const COPY = {
   },
 }
 
-/** The photo or file that couldn't be read, kept in the box so it can be tried again. */
+/**
+ * The photo or file that couldn't be read, kept in the box so it can be tried
+ * again. A photo the browser can't show appears by its name instead.
+ */
 function FailedFile({ file, previewUrl }) {
-  if (previewUrl) {
+  const [canShow, setCanShow] = useState(true)
+  if (previewUrl && canShow) {
     return (
       <img
         src={previewUrl}
         alt={`Your photo: ${file.name}`}
+        onError={() => setCanShow(false)}
         className="mb-3 max-h-40 max-w-full rounded-lg border border-line object-contain shadow-card"
       />
     )
@@ -52,8 +57,8 @@ function FailedFile({ file, previewUrl }) {
 
 /**
  * Step 1: choose, drop or paste a photo or file. After a failed read the
- * photo stays in the box with Try again (or Reload page when the app was
- * updated while this page was open).
+ * photo stays in the box with Try again when trying again could help (onRetry),
+ * or Reload page when the app was updated while this page was open.
  */
 export function CapturePicker({ mode, accept, error, failedFile, needsReload, onRetry, onFile, onTrySample, onClose }) {
   const [isDragging, setIsDragging] = useState(false)
@@ -80,7 +85,7 @@ export function CapturePicker({ mode, accept, error, failedFile, needsReload, on
           )}
         >
           {failedFile ? (
-            <FailedFile {...failedFile} />
+            <FailedFile key={failedFile.previewUrl ?? failedFile.file.name} {...failedFile} />
           ) : (
             <span className="mb-3 grid size-12 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
               <Icon size={22} aria-hidden="true" />
@@ -110,7 +115,8 @@ export function CapturePicker({ mode, accept, error, failedFile, needsReload, on
                 Reload page
               </Button>
             ) : (
-              failedFile && (
+              failedFile &&
+              onRetry && (
                 <Button variant="secondary" icon={RotateCw} className="self-start sm:self-auto" onClick={onRetry}>
                   Try again
                 </Button>

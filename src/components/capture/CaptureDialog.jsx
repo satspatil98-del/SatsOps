@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isOutdatedAppError } from '../../lib/appUpdate.js'
 import { diffClasses, diffItems, findCompareSource, getSourceKey, MANUAL_SOURCE } from '../../lib/importDiff.js'
+import { PhotoError } from '../../lib/photoFile.js'
 import { analyseBlocks } from '../../lib/timetableImport.js'
-import { cancelReading, FILE_ACCEPT, getFileKind, PHOTO_ACCEPT, readDocument } from '../../services/documentService.js'
+import { cancelReading, FILE_ACCEPT, getFileKind, loadPhoto, PHOTO_ACCEPT, readDocument } from '../../services/documentService.js'
 import { useAppActions, useEvents, useFixedEvents, useProfile, useTasks, useToday } from '../../state/hooks.js'
 import { Dialog } from '../ui/Dialog.jsx'
 import { blankDraft, hasErrors, toClassDrafts, toDrafts, validateClassDraft, validateDraft } from './captureDrafts.js'
@@ -79,7 +80,8 @@ function CaptureFlow({ mode, onClose }) {
   const [itemErrors, setItemErrors] = useState({})
   const [classErrors, setClassErrors] = useState({})
   const [pickError, setPickError] = useState('')
-  const [hasFailedRead, setHasFailedRead] = useState(false) // keep the photo in the box, with Try again
+  const [hasFailedRead, setHasFailedRead] = useState(false) // keep the photo in the box
+  const [canRetry, setCanRetry] = useState(false) // Try again could work (not for a photo that can't be opened)
   const [needsReload, setNeedsReload] = useState(false) // this page is older than the live app
   const [isSaving, setIsSaving] = useState(false)
   const runId = useRef(0)
@@ -128,21 +130,29 @@ function CaptureFlow({ mode, onClose }) {
       setHasFailedRead(false)
       setNeedsReload(false)
       setFile(picked)
-      setPreviewUrl(type.kind === 'image' ? URL.createObjectURL(picked) : null)
+      setPreviewUrl(null)
       setProgress({ stage: type.kind === 'image' || type.kind === 'pdf' ? 'loading' : 'reading', progress: 0 })
       setStep('reading')
       try {
-        const read = await readDocument(picked, {
+        let source = picked
+        if (type.kind === 'image') {
+          // Read a copy held in memory: the phone may change or move the original.
+          source = await loadPhoto(picked)
+          if (currentRun !== runId.current) return
+          setFile(source)
+          setPreviewUrl(URL.createObjectURL(source))
+        }
+        const read = await readDocument(source, {
           signal: abort.signal,
           onProgress: (update) => currentRun === runId.current && setProgress(update),
         })
         if (currentRun !== runId.current) return
         const analysis = analyseBlocks(read.blocks, { today, occupationType: profile.occupationType })
         const sources = compareOptions.map((option) => option.value).filter((value) => value && value !== MANUAL_SOURCE)
-        const source = analysis.classes.length ? (findCompareSource(picked.name, sources) ?? '') : ''
+        const compareWith = analysis.classes.length ? (findCompareSource(picked.name, sources) ?? '') : ''
         setResult({ kind: read.kind, text: read.text.trim(), note: read.note, analysis })
-        setCompareSource(source)
-        setClassDrafts(compareClasses(analysis, source))
+        setCompareSource(compareWith)
+        setClassDrafts(compareClasses(analysis, compareWith))
         setItemDrafts(toDrafts(diffItems(analysis.items, { events, tasks, today }), today))
         setItemErrors({})
         setClassErrors({})
@@ -154,9 +164,12 @@ function CaptureFlow({ mode, onClose }) {
         setPickError(
           isOutdated
             ? `SatsOps was updated after you opened this page, so the ${noun} reader couldn’t load. Reload to get the new version, then add the ${noun} again.`
-            : `We couldn’t read that ${noun}. ${error.message}`,
+            : error instanceof PhotoError
+              ? error.message
+              : `We couldn’t read that ${noun}. ${error.message}`,
         )
         setNeedsReload(isOutdated)
+        setCanRetry(!isOutdated && !(error instanceof PhotoError))
         setHasFailedRead(true)
         setStep('pick')
       } finally {
@@ -254,7 +267,7 @@ function CaptureFlow({ mode, onClose }) {
         error={pickError}
         failedFile={hasFailedRead && file ? { file, previewUrl } : null}
         needsReload={needsReload}
-        onRetry={() => processFile(file)}
+        onRetry={canRetry ? () => processFile(file) : null}
         onFile={processFile}
         onTrySample={handleTrySample}
         onClose={onClose}

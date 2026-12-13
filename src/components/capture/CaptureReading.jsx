@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FileText } from 'lucide-react'
 import { Button } from '../ui/Button.jsx'
 import { DialogBody, DialogFooter } from '../ui/Dialog.jsx'
@@ -8,12 +9,18 @@ const formatSize = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).t
 /** Step 2: the photo or file being read, with progress and a way out. */
 export function CaptureReading({ file, previewUrl, progress, onCancel }) {
   const percent = Math.round(progress.progress * 100)
+  const [canShowPhoto, setCanShowPhoto] = useState(true)
   const isImage = Boolean(previewUrl)
   return (
     <>
       <DialogBody className="flex flex-col items-center gap-5 py-8">
-        {isImage ? (
-          <img src={previewUrl} alt="The photo being read" className="max-h-56 rounded-lg border border-line object-contain shadow-card" />
+        {isImage && canShowPhoto ? (
+          <img
+            src={previewUrl}
+            alt="The photo being read"
+            onError={() => setCanShowPhoto(false)}
+            className="max-h-56 rounded-lg border border-line object-contain shadow-card"
+          />
         ) : (
           <div className="flex max-w-full items-center gap-3 rounded-xl border border-line bg-surface-muted/60 px-4 py-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">

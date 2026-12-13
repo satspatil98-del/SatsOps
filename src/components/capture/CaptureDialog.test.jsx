@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { describePhotoProblem, PhotoError } from '../../lib/photoFile.js'
 import { recognizeImage, recognizeTable } from '../../services/ocrService.js'
 import { chooseAdd } from '../../test/addMenu.js'
 import { pinToday } from '../../test/fakeToday.js'
@@ -183,6 +184,62 @@ describe('Add from a photo', () => {
     expect(await dialog.findByRole('button', { name: 'Add 4 items' })).toBeTruthy()
     expect(recognizeImage).toHaveBeenCalledTimes(2)
     expect(vi.mocked(recognizeImage).mock.calls[1][0].name).toBe('email.png')
+  })
+
+  it('reads a copy of the photo, so Try again still works after the phone changes the original', async () => {
+    vi.mocked(recognizeImage).mockRejectedValueOnce(new Error('The worker crashed.'))
+    const original = image('1000501210.jpg', 'image/jpeg')
+    await open('From a photo')
+    fireEvent.change(within(photoDialog()).getByLabelText('Choose a photo'), { target: { files: [original] } })
+    const dialog = within(photoDialog())
+    await dialog.findByText('We couldn’t read that photo. The worker crashed.')
+
+    // The camera finishes saving and the browser can no longer read the file it was given.
+    original.arrayBuffer = () => Promise.reject(new DOMException('The requested file could not be read.', 'NotReadableError'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Try again' }))
+    expect(await dialog.findByRole('button', { name: 'Add 4 items' })).toBeTruthy()
+    const [first, second] = vi.mocked(recognizeImage).mock.calls.map(([file]) => file)
+    expect(first).not.toBe(original)
+    expect(second.name).toBe('1000501210.jpg')
+    expect(await second.text()).toBe('fake image bytes')
+  })
+
+  it('explains a photo the phone won’t let us open, and asks for it again', async () => {
+    const photo = image('1000501210.jpg', 'image/jpeg')
+    photo.arrayBuffer = () => Promise.reject(new DOMException('The requested file could not be read.', 'NotReadableError'))
+    await open('From a photo')
+    fireEvent.change(within(photoDialog()).getByLabelText('Choose a photo'), { target: { files: [photo] } })
+    const dialog = within(photoDialog())
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(describePhotoProblem('unreadable'))
+    expect(dialog.getByText('1000501210.jpg')).toBeTruthy()
+    expect(dialog.queryByRole('img')).toBeNull()
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(dialog.getByText('Choose another photo or drop it here')).toBeTruthy()
+    expect(recognizeTable).not.toHaveBeenCalled()
+    expect(recognizeImage).not.toHaveBeenCalled()
+  })
+
+  it('explains an empty photo', async () => {
+    await open('From a photo')
+    fireEvent.change(within(photoDialog()).getByLabelText('Choose a photo'), { target: { files: [new File([], 'cloud.jpg', { type: 'image/jpeg' })] } })
+    expect((await within(photoDialog()).findByRole('alert')).textContent).toBe(describePhotoProblem('empty'))
+    expect(recognizeTable).not.toHaveBeenCalled()
+  })
+
+  it('explains a HEIC photo the browser can’t open, by name instead of a broken picture', async () => {
+    vi.mocked(recognizeTable).mockRejectedValueOnce(new PhotoError('format', 'heic'))
+    await open('From a photo')
+    fireEvent.change(within(photoDialog()).getByLabelText('Choose a photo'), { target: { files: [image('IMG_0001.heic', 'image/heic')] } })
+    const dialog = within(photoDialog())
+
+    expect((await dialog.findByRole('alert')).textContent).toBe(
+      'This photo is saved as HEIC, which this browser can’t open. Take a screenshot of it and add that, or set your camera to save photos as JPEG.',
+    )
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull()
+    fireEvent.error(dialog.getByRole('img', { name: 'Your photo: IMG_0001.heic' }))
+    expect(dialog.queryByRole('img')).toBeNull()
+    expect(dialog.getByText('IMG_0001.heic')).toBeTruthy()
   })
 
   it('asks for a reload when the app was updated after the page was opened', async () => {

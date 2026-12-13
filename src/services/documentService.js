@@ -8,6 +8,7 @@
  */
 import { parseCsv } from '../lib/csv.js'
 import { readDocx } from '../lib/docx.js'
+import { MAX_PHOTO_MB, PhotoError } from '../lib/photoFile.js'
 import { layoutBlocks } from '../lib/pdfLayout.js'
 import { readWeeklyTable } from '../lib/timetableImport.js'
 import { readXlsx } from '../lib/xlsx.js'
@@ -22,7 +23,8 @@ export const FILE_ACCEPT = '.pdf,.xlsx,.xlsm,.csv,.tsv,.txt,.docx,image/*'
 export const PHOTO_ACCEPT = 'image/*'
 
 const EXTENSIONS = {
-  image: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
+  // HEIC opens in Safari; elsewhere the photo reader explains what to do instead.
+  image: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'heic', 'heif'],
   pdf: ['pdf'],
   spreadsheet: ['xlsx', 'xlsm'],
   csv: ['csv', 'tsv'],
@@ -35,8 +37,6 @@ const UNSUPPORTED = {
   doc: 'Older Word files (.doc) can’t be read. Open it in Word or Google Docs and save it as .docx.',
   ppt: 'Slides can’t be read yet. Save the slide as a PDF or take a screenshot.',
   pptx: 'Slides can’t be read yet. Save the slide as a PDF or take a screenshot.',
-  heic: 'iPhone HEIC photos can’t be read in the browser. Take a screenshot of the photo, or set the camera to “Most Compatible”.',
-  heif: 'iPhone HEIC photos can’t be read in the browser. Take a screenshot of the photo, or set the camera to “Most Compatible”.',
   numbers: 'Apple Numbers files can’t be read. Export it as Excel (.xlsx) or CSV.',
   pages: 'Apple Pages files can’t be read. Export it as Word (.docx) or PDF.',
 }
@@ -54,8 +54,29 @@ export function getFileKind(file) {
     if (extensions.includes(extension)) return { kind }
   }
   if (file.type === 'application/pdf') return { kind: 'pdf' }
-  if (/^image\/(png|jpeg|webp|gif|bmp)$/.test(file.type)) return { kind: 'image' }
+  if (/^image\/(png|jpeg|webp|gif|bmp|avif|heic|heif)$/.test(file.type)) return { kind: 'image' }
   return { error: 'This type of file can’t be read. Use a PDF, Excel, Word, CSV file or an image.' }
+}
+
+/**
+ * Copy a chosen photo into memory before reading it. A phone can change or move
+ * the original after it was chosen (the camera still saving it, a cloud photo
+ * still downloading), and then the browser can't read it any more; the copy
+ * stays readable, so the preview and Try again keep working.
+ * @param {File} file
+ * @returns {Promise<File>} the same photo, held in memory
+ * @throws {PhotoError} when the photo can't be opened, with what to do instead
+ */
+export async function loadPhoto(file) {
+  if (file.size > MAX_PHOTO_MB * 1024 * 1024) throw new PhotoError('too-big')
+  let bytes
+  try {
+    bytes = await file.arrayBuffer()
+  } catch {
+    throw new PhotoError('unreadable')
+  }
+  if (!bytes.byteLength) throw new PhotoError('empty')
+  return new File([bytes], file.name, { type: file.type, lastModified: file.lastModified })
 }
 
 function abortError() {
@@ -187,7 +208,8 @@ export function blocksToText(blocks) {
 export async function readDocument(file, { onProgress, signal } = {}) {
   const type = getFileKind(file)
   if (type.error) throw new Error(type.error)
-  if (file.size > MAX_FILE_BYTES) throw new Error('That file is over 20 MB. Try a smaller file or a screenshot of the part you need.')
+  if (type.kind === 'image' && file.size > MAX_PHOTO_MB * 1024 * 1024) throw new PhotoError('too-big')
+  if (type.kind !== 'image' && file.size > MAX_FILE_BYTES) throw new Error('That file is over 20 MB. Try a smaller file or a screenshot of the part you need.')
 
   let blocks
   let note = ''
