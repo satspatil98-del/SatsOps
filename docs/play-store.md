@@ -136,6 +136,10 @@ a local copy of the built site, then `./gradlew bundleRelease assembleRelease` o
 > • A shopping list sorted by priority that shows what everything will cost, so the things that matter are bought
 >   first.
 >
+> BURN RATE
+> • Note what you spend in one line, like "chai 25", and see today's, this week's and this month's spending.
+> • A Top 10 of your biggest spends shows where your money really goes.
+>
 > ON EVERY DEVICE
 > • Sign in with Google and your planner is the same on your phone, tablet and laptop.
 > • Light and dark themes.
@@ -158,7 +162,7 @@ personal one. Website: `https://satspatil98-del.github.io/SatsOps/`.
 | --- | --- | --- |
 | `play-icon-512.png` | App icon | 512 × 512, 32-bit PNG with alpha |
 | `feature-graphic-1024x500.png` | Feature graphic | 1024 × 500, no transparency |
-| `1-dashboard.png` … `6-day-dark.png` | Phone screenshots | 6 of the 2–8 allowed, 1080 × 1920 |
+| `1-dashboard.png` … `7-burn-rate.png` | Phone screenshots | 7 of the 2–8 allowed, 1080 × 1920 |
 
 The screenshots show the made-up sample week (Aarav, Monday 21 December 2026), never anyone's real planner. They are
 made by a script that opens a local copy of the built site at 360 × 640 and 3× scale.
@@ -176,7 +180,7 @@ made by a script that opens a local copy of the built site at 360 × 640 and 3×
 | Target audience | 18 and over (keeps it out of Google's Families programme) |
 | News app | No |
 | Government app | No |
-| Financial features | None (Cart Compass is a shopping list; it handles no money) |
+| Financial features | None of the listed financial products or services. Cart Compass is a shopping list and Burn Rate is a spending diary the user types in: no payments, banking, loans, investing or advice, and no bank connection. If the form asks, it is a personal budgeting / expense note-taking tool |
 | Health | None |
 | Advertising ID | No, the app does not use it |
 | Account deletion | Yes, in the app (Settings → Account → Delete account…) and at `https://satspatil98-del.github.io/SatsOps/delete-account.html` |
@@ -196,10 +200,11 @@ made by a script that opens a local copy of the built site at 360 × 640 and 3×
 | Personal info → User IDs | Yes | Required | Account management |
 | Personal info → Other info (setup answers: occupation, course or role, day start and end, time zone; Google profile photo link) | Yes | Required | App functionality, Personalization |
 | App activity → Other user-generated content (the planner: classes, exams, tasks, events, habits, goals, XP, shopping list) | Yes | Required | App functionality |
+| Financial info → Purchase history (Burn Rate: what the user notes they spent, the amount, the day and a note) | Yes | Optional | App functionality |
 | App activity → App interactions (time of the last visit) | Yes | Required | Analytics |
 | App activity → Other user-generated content (feedback: rating, comment, page, device type, app version) | Yes | Optional | App functionality, Analytics |
 | Photos and videos, Files and docs | **No**: read on the phone only, never uploaded | | |
-| Location, contacts, messages, financial info, health, audio, calendar, web history, device IDs, crash logs | No | | |
+| Location, contacts, messages (SMS is never read), other financial info (no card or bank details, no credit score), health, audio, calendar, web history, device IDs, crash logs | No | | |
 
 ## Getting from upload to the store
 

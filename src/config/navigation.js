@@ -1,6 +1,7 @@
 import {
   CalendarClock,
   CalendarDays,
+  Flame,
   LayoutDashboard,
   ListChecks,
   Repeat,
@@ -76,6 +77,14 @@ export const NAV_ITEMS = Object.freeze([
     label: 'Cart Compass',
     path: '/shopping',
     icon: ShoppingCart,
+    section: 'plan',
+    isAvailable: true,
+  },
+  {
+    key: 'expenses',
+    label: 'Burn Rate',
+    path: '/expenses',
+    icon: Flame,
     section: 'plan',
     isAvailable: true,
   },

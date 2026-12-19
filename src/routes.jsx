@@ -1,5 +1,6 @@
 import { AppShell } from './components/layout/AppShell.jsx'
 import { DashboardPage } from './features/dashboard/DashboardPage.jsx'
+import { ExpensesPage } from './features/expenses/ExpensesPage.jsx'
 import { SchedulePage } from './features/schedule/SchedulePage.jsx'
 import { SettingsPage } from './features/settings/SettingsPage.jsx'
 import { ShoppingPage } from './features/shopping/ShoppingPage.jsx'
@@ -24,6 +25,7 @@ export const routes = [
       { path: 'tasks', element: <TasksPage /> },
       { path: 'timetable', element: <TimetablePage /> },
       { path: 'shopping', element: <ShoppingPage /> },
+      { path: 'expenses', element: <ExpensesPage /> },
       { path: 'habits', element: <PlannedPage navKey="habits" /> },
       { path: 'goals', element: <PlannedPage navKey="goals" /> },
       { path: 'achievements', element: <PlannedPage navKey="achievements" /> },

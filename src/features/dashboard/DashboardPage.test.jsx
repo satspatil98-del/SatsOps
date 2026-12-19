@@ -187,11 +187,12 @@ describe('dashboard tabs on phones and tablets', () => {
   it('shows one card at a time under the Today card, Your day first', async () => {
     const { router } = await renderDashboard()
     expect(screen.getByRole('tablist', { name: 'Dashboard sections' })).toBeTruthy()
-    expect(tabs()).toEqual(['Your day', 'Cart Compass', 'This week'])
+    expect(tabs()).toEqual(['Your day', 'Cart Compass', 'This week', 'Burn Rate'])
     expect(selectedTab()).toBe('Your day')
     expect(within(panel()).getByRole('heading', { level: 2, name: 'Your day' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Cart Compass' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'This week' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Burn Rate' })).toBeNull()
 
     await openDashboardTab('Cart Compass')
     expect(within(panel()).getByRole('heading', { level: 2, name: 'Cart Compass' })).toBeTruthy()
@@ -226,10 +227,10 @@ describe('dashboard tabs on phones and tablets', () => {
     fireEvent.keyDown(list, { key: 'ArrowRight' })
     expect(await screen.findByRole('tab', { name: 'Cart Compass', selected: true })).toBe(document.activeElement)
     fireEvent.keyDown(list, { key: 'End' })
-    expect(await screen.findByRole('tab', { name: 'This week', selected: true })).toBe(document.activeElement)
+    expect(await screen.findByRole('tab', { name: 'Burn Rate', selected: true })).toBe(document.activeElement)
     fireEvent.keyDown(list, { key: 'ArrowRight' }) // already the last one
     fireEvent.keyDown(list, { key: 'ArrowLeft' })
-    expect(await screen.findByRole('tab', { name: 'Cart Compass', selected: true })).toBe(document.activeElement)
+    expect(await screen.findByRole('tab', { name: 'This week', selected: true })).toBe(document.activeElement)
     fireEvent.keyDown(list, { key: 'Home' })
     expect(await screen.findByRole('tab', { name: 'Your day', selected: true })).toBe(document.activeElement)
   })
@@ -240,9 +241,12 @@ describe('dashboard tabs on phones and tablets', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Cart Compass' })).toBeTruthy()
     swipe(300, 100)
     expect(await screen.findByRole('heading', { level: 2, name: 'This week' })).toBeTruthy()
+    swipe(300, 100)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Burn Rate' })).toBeTruthy()
     swipe(300, 100) // already the last one
     swipe(100, 300) // right: previous
-    expect(await screen.findByRole('heading', { level: 2, name: 'Cart Compass' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'This week' })).toBeTruthy()
+    swipe(100, 300)
     swipe(100, 300)
     swipe(100, 300) // already the first one
     expect(await screen.findByRole('heading', { level: 2, name: 'Your day' })).toBeTruthy()
@@ -278,7 +282,7 @@ describe('dashboard on desktops', () => {
   it('shows every card at once, with no tabs', async () => {
     await renderDashboard()
     expect(screen.queryByRole('tablist')).toBeNull()
-    for (const name of ['Your day', 'Cart Compass', 'This week']) {
+    for (const name of ['Your day', 'Cart Compass', 'This week', 'Burn Rate']) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeTruthy()
     }
     expect(screen.queryByRole('heading', { level: 2, name: 'Coming up' })).toBeNull()

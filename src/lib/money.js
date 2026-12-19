@@ -22,6 +22,11 @@ export function getCurrency(profile) {
   return CURRENCIES.some((currency) => currency.code === profile?.currency) ? profile.currency : DEFAULT_CURRENCY
 }
 
+/** The sign shown for a currency in Settings: '₹', 'S$', 'AED'. */
+export function currencySymbol(currency) {
+  return CURRENCIES.find((option) => option.code === currency)?.label.match(/\(([^)]+)\)$/)?.[1] ?? currency
+}
+
 /** Round to whole paise or cents, so 0.1 + 0.2 adds up to 0.3. */
 export function roundMoney(amount) {
   return Math.round((Number(amount) + Number.EPSILON) * 100) / 100

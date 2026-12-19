@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { CURRENCIES, DEFAULT_CURRENCY, formatMoney, getCurrency, roundMoney } from './money.js'
+import { CURRENCIES, currencySymbol, DEFAULT_CURRENCY, formatMoney, getCurrency, roundMoney } from './money.js'
 
 describe('money', () => {
+  it('names each currency’s sign', () => {
+    expect(currencySymbol('INR')).toBe('₹')
+    expect(currencySymbol('SGD')).toBe('S$')
+    expect(currencySymbol('AED')).toBe('AED')
+    expect(currencySymbol('XYZ')).toBe('XYZ')
+  })
+
   it('formats rupees with Indian digit grouping, and no paise for whole amounts', () => {
     expect(formatMoney(125000)).toBe('₹1,25,000')
     expect(formatMoney(349.5)).toBe('₹349.50')

@@ -3,6 +3,7 @@ import { useSwipe } from '../../../hooks/useSwipe.js'
 import { cn } from '../../../lib/cn.js'
 import { DASHBOARD_TABS } from '../dashboardTabs.js'
 import { useDashboardTab } from '../useDashboardTab.js'
+import { BurnRateCard } from './BurnRateCard.jsx'
 import { CartCompassCard } from './CartCompassCard.jsx'
 import { HabitsCard } from './HabitsCard.jsx'
 import { ThisWeekCard } from './ThisWeekCard.jsx'
@@ -17,6 +18,8 @@ function TabPanelContent({ tab }) {
       return <CartCompassCard />
     case 'week':
       return <ThisWeekCard />
+    case 'burn':
+      return <BurnRateCard />
     default:
       return (
         <div className="flex flex-col gap-4">
@@ -71,7 +74,7 @@ export function DashboardTabs() {
         role="tablist"
         aria-label="Dashboard sections"
         onKeyDown={handleKeyDown}
-        className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1 shadow-card"
+        className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-surface p-1 shadow-card"
       >
         {DASHBOARD_TABS.map(({ key, label, icon: Icon }) => {
           const isSelected = key === tab

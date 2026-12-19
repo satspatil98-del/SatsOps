@@ -107,6 +107,11 @@ export function formatShortDate(dateKey) {
   })
 }
 
+/** 'December 2026' for the month key '2026-12'. */
+export function formatMonth(monthKey) {
+  return parseDateKey(`${monthKey}-01`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })
+}
+
 /** '2026-12-11' -> 'F' (single-letter weekday) */
 export function formatWeekdayInitial(dateKey) {
   return parseDateKey(dateKey).toLocaleDateString(LOCALE, { weekday: 'narrow' })

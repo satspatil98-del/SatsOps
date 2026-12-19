@@ -376,6 +376,26 @@ export function createSeedData(now = new Date()) {
     shoppingItem({ title: 'Highlighters (pack of 5)', price: 150, quantity: 2, priority: 'medium', boughtOn: addDays(today, -12) }),
   ]
 
+  // ------------------------------------------------------ Burn Rate (spending)
+  const spent = (daysAgo, title, amount, time, note = '') => {
+    const spentOn = addDays(today, -daysAgo)
+    const stamp = at(spentOn, time)
+    return { id: newId(), userId: LOCAL_USER_ID, createdAt: stamp, updatedAt: stamp, title, amount, spentOn, note, source: 'manual' }
+  }
+  const everyFewDays = (step, from = 0) => Array.from({ length: 45 }, (_, daysAgo) => daysAgo).filter((daysAgo) => daysAgo >= from && (daysAgo - from) % step === 0)
+
+  // Chai twice a day, so it tops the Top 10; the rest less often.
+  const expenses = [
+    ...everyFewDays(1).flatMap((daysAgo) => [spent(daysAgo, 'Chai', 20, '08:20'), spent(daysAgo, 'Chai', 20, '17:00')]),
+    ...everyFewDays(5, 1).map((daysAgo) => spent(daysAgo, 'Auto', 100, '09:10')),
+    ...everyFewDays(4, 2).map((daysAgo) => spent(daysAgo, 'Lunch at canteen', 80, '13:15')),
+    ...everyFewDays(10, 3).map((daysAgo) => spent(daysAgo, 'Food delivery', 249, '21:30')),
+    ...everyFewDays(14, 4).map((daysAgo) => spent(daysAgo, 'Groceries', 280, '18:40', 'Fruit, milk and bread')),
+    spent(5, 'Movie', 350, '19:00', 'Weekend show'),
+    spent(12, 'Mobile recharge', 299, '11:00'),
+    spent(20, 'Photocopies', 60, '15:30', 'Case pack'),
+  ]
+
   // ----------------------------------------------------------- achievements
   const unlocked = (achievementKey, daysAgo) => ({
     id: newId(),
@@ -403,6 +423,7 @@ export function createSeedData(now = new Date()) {
     xpEvents,
     userAchievements,
     shoppingItems,
+    expenses,
     deletions: {},
     resetAt: null,
   }
@@ -410,7 +431,7 @@ export function createSeedData(now = new Date()) {
 
 /**
  * An empty planner for someone starting fresh: a profile and nothing else
- * (no classes, tasks, habits, goals, XP or shopping).
+ * (no classes, tasks, habits, goals, XP, shopping or spending).
  */
 export function createEmptyData(now = new Date()) {
   const nowIso = now.toISOString()
@@ -439,6 +460,7 @@ export function createEmptyData(now = new Date()) {
     xpEvents: [],
     userAchievements: [],
     shoppingItems: [],
+    expenses: [],
     deletions: {},
     resetAt: null,
   }

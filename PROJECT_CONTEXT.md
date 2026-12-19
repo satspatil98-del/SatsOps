@@ -193,19 +193,25 @@ satsops/
     │   │                         # SelectInput), formStyles.js, buttonStyles.js, toast/
     │   ├── gamification/         # LevelBadge, XpBar, AchievementTile, achievementIcons
     │   ├── tasks/                # TaskRow, TaskDialog, TaskCheckbox, PriorityFlag, PriorityPicker
+    │   ├── shopping/             # Cart Compass: ShoppingItemRow, ShoppingItemDialog, BoughtCheckbox, SpendSplit …
+    │   ├── expenses/             # Burn Rate: QuickExpenseForm, ExpenseRow, ExpenseDialog, SpendTotals,
+    │   │                         # TopSpends, BiggestBurn, spendText.js (page and dashboard card)
     │   ├── timetable/            # EventDialog, FixedEventDialog, DayPicker, NowMarker, timetableStyles,
     │   │                         # calendarStyles (shared by Fixed Timetable, My Schedule and the dashboard)
     │   └── capture/              # AddMenu (type it in, from a photo, from a file), CaptureDialog,
     │                             # CapturePicker, CaptureReading, CaptureReview, ReviewItem,
     │                             # ClassReviewItem, ImportStatusBadge, captureDrafts
     ├── features/
-    │   ├── dashboard/            # DashboardPage, useDashboardData, components/ (TodayHero, SkyScene,
-    │   │                         # ActivityRings, LevelStrip, YourDayCard, HabitsCard, ComingUpCard, ThisWeekCard)
+    │   ├── dashboard/            # DashboardPage, useDashboardData, dashboardTabs.js, useDashboardTab,
+    │   │                         # components/ (TodayHero, SkyScene, ActivityRings, LevelStrip, DashboardTabs,
+    │   │                         # YourDayCard, HabitsCard, CartCompassCard, ThisWeekCard, BurnRateCard)
     │   ├── tasks/                # TasksPage, components/TaskFilters
     │   ├── schedule/             # SchedulePage, useCalendarNavigation (URL state),
     │   │                         # useCalendarShortcuts, useCalendarData, components/ (toolbar,
     │   │                         # week strip, day agenda, summary, week grid, week list, month grid)
     │   ├── timetable/            # TimetablePage, components/ (EventsList, WeeklyTimetable)
+    │   ├── shopping/             # ShoppingPage (Cart Compass), components/ (ToBuyView, ShoppedView …)
+    │   ├── expenses/             # ExpensesPage (Burn Rate), components/ (MonthSwitcher, TopSpendsCard, SpendHistory)
     │   ├── settings/             # SettingsPage (account card, sync row with Sync now, sign out, clear everything)
     │   ├── account/              # AccountGate, SignInScreen, OnboardingScreen, components/
     │   │                         # (AccountScreenLayout, GoogleLogo, PlannerPreview)
@@ -216,7 +222,8 @@ satsops/
     │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy),
     │                             # documentService (picks a reader per file; pdfjs-dist, lazy),
     │                             # authService (Supabase Auth, lazy), accountService (profiles, feedback),
-    │                             # cloudPlannerService (planners row), syncService (keeps both copies the same)
+    │                             # cloudPlannerService (planners row), syncService (keeps both copies the same),
+    │                             # shoppingService, expensesService
     ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
     ├── hooks/                    # useNow, usePageTitle, useMediaQuery, useSwipe
     ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
@@ -224,7 +231,7 @@ satsops/
     │                             # achievements, cn;
     │                             # file readers (csv, zip, officeXml, xlsx, docx, pdfLayout),
     │                             # timetableImport, importDiff, ruledLines, imageInk, tableGrid;
-    │                             # account, feedback, plannerSync, syncStatus
+    │                             # account, feedback, plannerSync, syncStatus; money, shopping, expenses
     └── test/                     # setup.js, renderApp.jsx, fakeToday.js, addMenu.js, dashboard.js, fixtures/
 ```
 
@@ -501,6 +508,17 @@ Requested by the user before 3c: a link to share with friends that asks them to 
   - **Drifting aurora** behind every page (`SkyBackdrop`): three soft lights in the period's colours that drift slowly, over the existing gradients and grain.
   - All motion (clouds, stars, aurora) runs only when the device allows motion. Pure CSS and SVG, no images and no new packages. 333 tests; main bundle 184 KB gzipped.
 
+### Burn Rate: a spending diary with a Top 10 (19 Dec 2026)
+Requested by the user: an expense sheet with a "crazy name" as a 4th mini tab, typed in by hand for now (reading bank SMS later), and a page to see the history and a Top 10 that shows, for example, that chai cost more than anything else. The user approved the proposal (the name Burn Rate, a flame icon).
+- **Quick add:** type `chai 25` and press Enter: ₹25 of Chai is saved for today. It also reads `25 chai`, `auto 120 rs`, `chai ₹25`, `rs60 samosa`, `petrol 500/-`, `1,250` and paise. A number marked with ₹, rs, $ and the like is the amount, otherwise the last number (`2 samosa 30` is ₹30 of "2 samosa"); words like "for", "paid" and "to" are dropped from the ends. While typing it says what it will save ("Saves Chai · ₹25 for today."); if the amount or the name is missing it says so and saves nothing.
+- **Page** (`/expenses`, "Burn Rate" in the Plan menu): Add spend (a form with the name, amount, day and an optional note), the quick add, and totals for **today**, the **last 7 days** and **this month**. Then a month switcher (‹ December 2026 ›, back to the month of the oldest spend; `?month=2026-11`) with the month's total and number of spends, the **Top 10** for that month or all time (`?top=all`): spends added up by name, biggest first, with how many times, bars against the biggest, and the first called out as the **Biggest burn** with its share of the month. Below, **Day by day**: every spend under its day with the day's total. Tap a spend to edit or delete it (delete asks first).
+- **Grouping:** by name, ignoring capitals and spaces, so "Chai" and "chai" are one line. A plain lower-case first word gets a capital ("chai" → "Chai"; "iPhone" stays). No categories to pick.
+- **Dashboard:** a 4th tab, **Burn Rate** (Your day, Cart Compass, This week, Burn Rate): today's and this month's totals, the quick add, this month's biggest burn and the latest three spends (tap to edit). On desktops it is a full-width card under This week, with the latest spends beside the rest (a container query), so the two rows line up.
+- **Data and rules:** a new planner list `expenses` (title, amount in the profile's currency, `spentOn`, note, `source: 'manual'`), added through `ADDED_LISTS`, so **no schema change** and older open pages keep syncing. It syncs with the account like the rest of the planner. **No XP** for spending: it's a diary, not a goal. Totals are always worked out, never stored. `lib/expenses.js` (`parseQuickExpense`, `validateExpenseInput`, `summariseSpending`, `getTopSpends`, `groupExpensesByDay`, month helpers), `services/expensesService.js`, `addExpense`/`editExpense`/`removeExpense`, `useExpenses`; `formatMonth` moved to `lib/dates.js` and `currencySymbol` added to `lib/money.js`. The local sample week has a month of spends (chai twice a day tops it).
+- **Privacy:** the privacy policy lists spending notes and says SatsOps does not connect to a bank, read text messages or handle payments; the Play answers declare **Financial info → Purchase history** (optional, app functionality) and say Burn Rate is not a financial product (`docs/play-store.md`). The listing text has a Burn Rate section, and a 7th Play screenshot shows it (`docs/play/7-burn-rate.png`; the home-screen shots now show four tabs).
+- **Also fixed:** on phones narrower than 360 px (320 px, folding-phone cover screens) the Today card pushed the page 26 px sideways, and on 344–375 px phones its "Commitments" row only fitted by spilling into the card's padding. The card now fits, with slightly smaller rings below 390 px.
+- **Quality checks:** 616 tests (37 for the quick add and totals, 11 page and dashboard tests: adding in one line, what's missing, an earlier day with a note, editing and deleting, months and the address, the first spend, the dashboard tab). Checked in Chromium at 320, 390, 820 (dark), 1024, 1280 and 1440 (light and dark): no sideways scroll, no errors.
+
 ### Home screen tabs (19 Dec 2026)
 Requested by the user with a drawing: on a phone the home screen was one long scroll.
 - **Phones and tablets:** the Today card stays on top (greeting, Add, today's progress, level). Below it, three mini tabs: **Your day**, **Cart Compass** and **This week** (the user's order), each with its icon; only the chosen card shows. A sideways swipe on the card moves to the next or previous tab (never while a form is open); arrow keys, Home and End work on the tabs. The tab stays in the address (`/?tab=cart`), so a refresh, an update or Back returns to it, and switching never jumps the page to the top. The page is about half as long (about 1,100–1,350 px on a 390 px phone, from 2,480 px).
@@ -608,6 +626,8 @@ Reported by the user: an exam added in one browser did not appear in another bro
 - [ ] Sync limits to keep in mind: the same item edited on two devices while both are offline keeps the newer edit; a habit ticked on two offline devices for different days keeps one log (XP for both stays); devices with a badly wrong clock can lose a tie; deletions are remembered for 180 days; other devices update on focus or within a minute, not instantly (Supabase Realtime could push changes later); the owner can see planners in the dashboard (stated in the privacy policy).
 - [ ] Phase 6: profile editing in Settings (the setup answers are fixed until then).
 - [ ] **Accounts set up before 19 Dec 2026 with the sample week** (or this browser's older planner) keep it until the person uses Settings → **Clear everything** once (level 1, empty, on every device). Tell the testers who started that way.
+- [ ] **Burn Rate step 2: spends from bank SMS** (asked for by the user, later). A website or an iPhone can't read text messages. The Android app could, but only with native code and Google's approval ("SMS-based money management" is an allowed exception, reviewed case by case). A first step that needs no permission: share or paste a bank SMS into SatsOps and it fills in the amount and the shop (Web Share Target, paste parsing), always reviewed before saving.
+- [ ] **Burn Rate follow-ups (not requested yet):** a monthly budget or limit, export to a spreadsheet, and searching spends. Same-name grouping only: "Chai" and "Tea" stay separate.
 - [ ] **Cart Compass follow-ups (not requested yet):** a monthly budget (deferred by the user), a link to buy online, and sharing a list with someone. The sync limits above apply: the same item edited on two devices while both are offline keeps the newer edit.
 - [ ] Free Supabase projects pause after 7 days without use and have no downloadable backups; restore from the dashboard, or move to a paid plan before a wider launch.
 - [ ] **Play Store (approved 19 Dec 2026):** the app bundle, listing and policy answers are ready (`docs/play-store.md`); Delete my account is built (the user runs `schema.sql` once more to switch it on). Still to do: the `satspatil98-del.github.io` repository with `assetlinks.json` (proof the site owns the app), then the Play app-signing fingerprint in it after the first upload. The user creates the Play developer account ($25, identity check), gives a support email for the listing and recruits about 15 testers for the 14-day closed test; then apply for production.
@@ -664,3 +684,4 @@ Reported by the user: an exam added in one browser did not appear in another bro
 | 2026-12-19 | **Home screen shows only what's built** (requested by the user): habits, goals, badges and the Habit Tracker, Goals and Achievements menu items are hidden until those areas ship (one `isAvailable` switch each). Today's ring counts tasks beside the commitments and free time left; This week shows days with XP and the best day, and sits under Your day on desktops. 569 tests; checked in Chromium at 390, 820 dark and 1440. |
 | 2026-12-19 | Fix, reported by the user with a screenshot: a new tester's account started at Level 9 with the sample week. **Every account now starts empty at level 1**: the setup form has no start choice, a returning account on a new device starts empty with its saved details, and a browser's older sample planner is never copied into an account. 562 tests; checked in Chromium against a stand-in Supabase. Existing accounts reset once with Settings → Clear everything. |
 | 2026-12-19 | **Home screen tabs** (requested by the user with a drawing): on phones and tablets the cards below the Today card are mini tabs (Your day, Cart Compass, This week) with swipe, keys and the tab kept in the address; desktops show every card. **Coming up removed** at the user's request. The Today card's numbers no longer wrap on 360 px phones. 566 tests; checked in Chromium at five widths. |
+| 2026-12-19 | **Burn Rate** (requested and approved by the user): a spending diary. Type `chai 25` and press Enter to note a spend for today; a page with today's, the week's and the month's totals, a Top 10 by name with the biggest burn called out, and every spend day by day, month by month; a 4th dashboard tab. Synced with the account, no XP, no schema change. Privacy policy and Play Data safety (purchase history) updated. Also fixed the Today card pushing 320 px phones sideways. 616 tests; checked in Chromium at six widths, light and dark. |

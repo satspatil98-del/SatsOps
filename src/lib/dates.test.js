@@ -4,6 +4,7 @@ import {
   isDateKey,
   diffInDays,
   formatDuration,
+  formatMonth,
   formatRelativeDay,
   lastNDays,
   minutesToTime,
@@ -68,5 +69,11 @@ describe('isDateKey', () => {
     expect(isDateKey('7/12/2026')).toBe(false)
     expect(isDateKey('')).toBe(false)
     expect(isDateKey(null)).toBe(false)
+  })
+})
+
+describe('formatMonth', () => {
+  it('names a month in full', () => {
+    expect(formatMonth('2027-01')).toBe('January 2027')
   })
 })

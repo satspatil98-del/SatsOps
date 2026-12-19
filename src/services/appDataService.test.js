@@ -46,16 +46,18 @@ describe('migrate', () => {
 
   it('upgrades v3 data so sync can remember deletions and resets', () => {
     const v3 = { schemaVersion: 3, tasks: [{ id: 't1' }] }
-    expect(migrate(v3)).toEqual({ schemaVersion: SCHEMA_VERSION, tasks: [{ id: 't1' }], deletions: {}, resetAt: null, shoppingItems: [] })
+    expect(migrate(v3)).toEqual({ schemaVersion: SCHEMA_VERSION, tasks: [{ id: 't1' }], deletions: {}, resetAt: null, shoppingItems: [], expenses: [] })
   })
 
-  it('adds an empty Cart Compass list to a planner saved before it, keeping the schema version', () => {
+  it('adds empty Cart Compass and Burn Rate lists to a planner saved before them, keeping the schema version', () => {
     const before = { schemaVersion: SCHEMA_VERSION, profile: { theme: 'dark' }, tasks: [], deletions: {}, resetAt: null }
-    expect(migrate(before)).toEqual({ ...before, shoppingItems: [] })
+    expect(migrate(before)).toEqual({ ...before, shoppingItems: [], expenses: [] })
+    const withShopping = { ...before, shoppingItems: [{ id: 's1' }] }
+    expect(migrate(withShopping)).toEqual({ ...withShopping, expenses: [] })
   })
 
   it('returns current data unchanged (same object)', () => {
-    const current = { schemaVersion: SCHEMA_VERSION, events: [], shoppingItems: [{ id: 's1' }] }
+    const current = { schemaVersion: SCHEMA_VERSION, events: [], shoppingItems: [{ id: 's1' }], expenses: [{ id: 'x1' }] }
     expect(migrate(current)).toBe(current)
   })
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatMonth,
   getNeedByStatus,
   groupPurchasesByMonth,
   isRecentPurchase,
@@ -132,10 +131,6 @@ describe('groupPurchasesByMonth', () => {
     expect(groupPurchasesByMonth(bought, 'desk')[0].items.map((entry) => entry.title)).toEqual(['Lamp'])
     expect(groupPurchasesByMonth(bought, 'PENS').map((month) => month.key)).toEqual(['2026-11'])
     expect(groupPurchasesByMonth(bought, 'sofa')).toEqual([])
-  })
-
-  it('names months in full', () => {
-    expect(formatMonth('2027-01')).toBe('January 2027')
   })
 })
 

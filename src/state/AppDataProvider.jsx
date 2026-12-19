@@ -11,12 +11,13 @@ import {
   sumXp,
   xpForTask,
 } from '../lib/gamification.js'
-import { CURRENCIES } from '../lib/money.js'
+import { CURRENCIES, formatMoney, getCurrency } from '../lib/money.js'
 import { getCurrentStreak } from '../lib/streaks.js'
 import { getTodaysOccurrence, isRepeating, occurrenceXpId } from '../lib/repeat.js'
 import { isTaskDone } from '../lib/tasks.js'
 import { getStopDay } from '../lib/timetable.js'
 import { clearAllData, loadAppData, resetToSampleData, watchPlannerChanges } from '../services/appDataService.js'
+import { createExpense, deleteExpense, updateExpense } from '../services/expensesService.js'
 import { setHabitCheckIn } from '../services/habitsService.js'
 import {
   createShoppingItem,
@@ -40,6 +41,9 @@ import { appReducer, initialAppState } from './appReducer.js'
 import { useThemeClass } from './useThemeClass.js'
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : word.endsWith('s') ? 'es' : 's'}`
+
+/** 'Chai · ₹25', for toasts. */
+const describeExpense = (expense, profile) => `${expense.title} · ${formatMoney(expense.amount, getCurrency(profile))}`
 
 export function AppDataProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialAppState)
@@ -527,6 +531,43 @@ export function AppDataProvider({ children }) {
     [notify, runExclusive],
   )
 
+  // ------------------------------------------------------------- Burn Rate
+  // Spending earns no XP: it's a diary, not a goal.
+
+  const addExpense = useCallback(
+    (values) =>
+      runExclusive('expenses:create', async () => {
+        const expense = await createExpense(values)
+        upserted('expenses', expense)
+        notify({ title: 'Added to Burn Rate', description: describeExpense(expense, stateRef.current.profile), tone: 'success', icon: Flame })
+        return expense
+      }),
+    [notify, runExclusive],
+  )
+
+  const editExpense = useCallback(
+    (expenseId, values) =>
+      runExclusive(`expenses:${expenseId}`, async () => {
+        const expense = await updateExpense(expenseId, values)
+        upserted('expenses', expense)
+        notify({ title: 'Spend updated', description: describeExpense(expense, stateRef.current.profile), tone: 'success', icon: Flame })
+        return expense
+      }),
+    [notify, runExclusive],
+  )
+
+  const removeExpense = useCallback(
+    (expenseId) =>
+      runExclusive(`expenses:${expenseId}`, async () => {
+        const expense = stateRef.current.expenses.find((entry) => entry.id === expenseId)
+        await deleteExpense(expenseId)
+        removed('expenses', expenseId)
+        notify({ title: 'Spend deleted', description: expense ? describeExpense(expense, stateRef.current.profile) : undefined, icon: Trash2 })
+        return true
+      }),
+    [notify, runExclusive],
+  )
+
   // --------------------------------------------------------------- settings
 
   const setTheme = useCallback(
@@ -588,6 +629,9 @@ export function AppDataProvider({ children }) {
       editShoppingItem,
       toggleShoppingBought,
       removeShoppingItem,
+      addExpense,
+      editExpense,
+      removeExpense,
       setTheme,
       setCurrency,
       resetSampleData,
@@ -611,6 +655,9 @@ export function AppDataProvider({ children }) {
       editShoppingItem,
       toggleShoppingBought,
       removeShoppingItem,
+      addExpense,
+      editExpense,
+      removeExpense,
       setTheme,
       setCurrency,
       resetSampleData,

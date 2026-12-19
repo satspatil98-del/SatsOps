@@ -38,13 +38,14 @@ const MIGRATIONS = {
 }
 
 /**
- * Lists added since the last schema version: Cart Compass (`shoppingItems`).
+ * Lists added since the last schema version: Cart Compass (`shoppingItems`)
+ * and Burn Rate (`expenses`).
  * A new list, like a new optional field (`profile.currency`), needs no new
  * version: an older copy of the app carries lists and fields it doesn't know
  * through sync untouched (lib/plannerSync.js), so it keeps syncing. Bump the
  * version only for changes an older copy would misread (renames, new shapes).
  */
-const ADDED_LISTS = ['shoppingItems']
+const ADDED_LISTS = ['shoppingItems', 'expenses']
 
 /** `db` with an empty list for each added list it doesn't have yet (the same object if none is missing). */
 function withAddedLists(db) {

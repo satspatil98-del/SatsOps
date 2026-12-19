@@ -1,6 +1,7 @@
 import { isFeatureAvailable } from '../../config/navigation.js'
 import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
+import { BurnRateCard } from './components/BurnRateCard.jsx'
 import { CartCompassCard } from './components/CartCompassCard.jsx'
 import { DashboardTabs } from './components/DashboardTabs.jsx'
 import { HabitsCard } from './components/HabitsCard.jsx'
@@ -23,6 +24,7 @@ function DashboardGrid() {
       </div>
       <CartCompassCard className="col-span-5" />
       <ThisWeekCard className="col-span-12" />
+      <BurnRateCard className="col-span-12" />
     </div>
   )
 }

@@ -35,6 +35,7 @@ export const useEvents = () => useAppState().events
 export const useScheduleBlocks = () => useAppState().scheduleBlocks
 export const useUserAchievements = () => useAppState().userAchievements
 export const useShoppingItems = () => useAppState().shoppingItems
+export const useExpenses = () => useAppState().expenses
 
 /** The currency amounts are shown in: the profile's choice, rupees by default. */
 export const useCurrency = () => getCurrency(useAppState().profile)

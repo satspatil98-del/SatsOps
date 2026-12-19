@@ -4,7 +4,7 @@
  * list as "Bought this week" for 7 days, and is kept for good under Shopped
  * with the date it was bought.
  */
-import { diffInDays, isDateKey, LOCALE, parseDateKey } from './dates.js'
+import { diffInDays, formatMonth, isDateKey } from './dates.js'
 import { roundMoney } from './money.js'
 
 export const SHOPPING_PRIORITIES = Object.freeze([
@@ -86,11 +86,6 @@ export function summariseShopping(items, today) {
     total: sumCosts(toBuy),
     recent: { items: recent, count: recent.length, total: sumCosts(recent) },
   }
-}
-
-/** 'December 2026' for '2026-12'. */
-export function formatMonth(monthKey) {
-  return parseDateKey(`${monthKey}-01`).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' })
 }
 
 /**
