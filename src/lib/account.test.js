@@ -4,7 +4,6 @@ import {
   fromProfileRow,
   getFirstName,
   getOnboardingDefaults,
-  getReturningStart,
   OCCUPATION_LABELS,
   toAccount,
   toProfileRow,
@@ -100,11 +99,12 @@ describe('validateOnboardingInput', () => {
     )
   })
 
-  it('needs a way to start; keeping device data only when there is some', () => {
-    expect(validateOnboardingInput({ ...validInput, start: '' }).errors.start).toBe('Choose how to start.')
-    expect(validateOnboardingInput({ ...validInput, start: 'device' }).errors.start).toBe('Choose how to start.')
-    expect(validateOnboardingInput({ ...validInput, start: 'device' }, { canKeepDeviceData: true }).isValid).toBe(true)
-    expect(validateOnboardingInput({ ...validInput, start: 'sample' }).isValid).toBe(true)
+  it('always starts a new account empty, whatever is asked for', () => {
+    for (const start of [undefined, '', 'sample', 'device']) {
+      const result = validateOnboardingInput({ ...validInput, start })
+      expect(result.isValid).toBe(true)
+      expect(result.values.start).toBe('fresh')
+    }
   })
 
   it('treats an unknown occupation as Other', () => {
@@ -137,30 +137,8 @@ describe('profile rows', () => {
       occupationLabel: '',
       dayStart: '07:00',
       dayEnd: '23:00',
-      startMode: 'fresh',
     })
     expect(fromProfileRow(null)).toBeNull()
-  })
-
-  it('ignores an unknown start mode', () => {
-    expect(fromProfileRow({ name: 'Priya', start_mode: 'cloud' }).startMode).toBeNull()
-    expect(fromProfileRow({ name: 'Priya' }).startMode).toBeNull()
-  })
-})
-
-describe('getReturningStart', () => {
-  it('keeps the planner already in this browser', () => {
-    expect(getReturningStart({ startMode: 'sample' }, { hasDevicePlanner: true })).toBe('device')
-  })
-
-  it('brings back the sample week for someone who started with it', () => {
-    expect(getReturningStart({ startMode: 'sample' })).toBe('sample')
-  })
-
-  it('starts empty otherwise, even if they first kept another device’s planner', () => {
-    expect(getReturningStart({ startMode: 'fresh' })).toBe('fresh')
-    expect(getReturningStart({ startMode: 'device' })).toBe('fresh')
-    expect(getReturningStart({ startMode: null }, { hasDevicePlanner: false })).toBe('fresh')
   })
 })
 

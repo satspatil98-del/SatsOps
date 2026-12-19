@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { LogOut, UserCheck, UserX } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
-import { getFirstName, getReturningStart } from '../lib/account.js'
+import { getFirstName } from '../lib/account.js'
 import {
   deleteAccount as deleteAccountRecord,
   fetchAccountProfile,
@@ -9,7 +9,7 @@ import {
   saveAccountProfile,
   sendFeedback as sendFeedbackRecord,
 } from '../services/accountService.js'
-import { createAccountData, hasAccountData, hasLocalUserData } from '../services/appDataService.js'
+import { createAccountData, hasAccountData } from '../services/appDataService.js'
 import { isAccountsEnabled, restoreSession, signInWithGoogle, signOut as signOutSession, watchAccount } from '../services/authService.js'
 import { forgetAccount, readAccountDb, readLastAccount, selectStorageAccount, writeLastAccount } from '../services/storage.js'
 import {
@@ -23,17 +23,8 @@ import {
 import { AccountContext } from './accountContext.js'
 
 /** What the "Welcome back" note says, by how this device's planner started (and whether sync works). */
-const RETURNING_NOTES = {
-  device: 'We used your saved details and kept the planner already in this browser.',
-  sample: 'We used your saved details. This device starts with the sample week; plans on your other devices stay there.',
-  fresh: 'We used your saved details. Plans on your other devices stay there for now.',
-}
-const RETURNING_NOTES_WITH_SYNC = {
-  device: 'We used your saved details and kept the planner already in this browser. It now syncs with your account.',
-  sample:
-    'We used your saved details and started with the sample week. Plans from your other devices appear once they open SatsOps again.',
-  fresh: 'We used your saved details. Plans from your other devices appear once they open SatsOps again.',
-}
+const RETURNING_NOTE = 'We used your saved details. Plans on your other devices stay there for now.'
+const RETURNING_NOTE_WITH_SYNC = 'We used your saved details. Plans from your other devices appear once they open SatsOps again.'
 
 /** How long opening waits for the first sync before showing this device's copy (it updates when the sync lands). */
 const FIRST_SYNC_WAIT_MS = 2_000
@@ -172,20 +163,20 @@ export function AccountProvider({ children }) {
    * account's online copy. On a device with no planner yet, the online copy is
    * brought here; failing that, an account with a saved profile (set up
    * elsewhere before sync existed) gets a planner from that profile. Either
-   * way there is no setup form. Resolves with
-   * `{ hasPlanner, hasDevicePlanner, savedProfile }`; the form shows only when
-   * `hasPlanner` is false.
+   * way there is no setup form. A planner made here always starts empty
+   * (level 1, no XP). Resolves with `{ hasPlanner, savedProfile }`; the form
+   * shows only when `hasPlanner` is false.
    */
   const openWorkspace = useCallback(async () => {
     const account = accountRef.current
     selectStorageAccount(account.id)
     recordVisit(account.id).catch(() => {}) // best effort: only the owner's "last seen" column
-    const [hadPlanner, hasDevicePlanner] = await Promise.all([hasAccountData(account.id), hasLocalUserData()])
+    const hadPlanner = await hasAccountData(account.id)
     const firstSync = startSync(account.id)
     if (hadPlanner) {
       // Open with the latest copy if it comes quickly; otherwise the page updates when it lands.
       await Promise.race([firstSync, wait(FIRST_SYNC_WAIT_MS)])
-      return { hasPlanner: true, hasDevicePlanner, savedProfile: null }
+      return { hasPlanner: true, savedProfile: null }
     }
 
     const { state: syncState } = await firstSync
@@ -196,33 +187,32 @@ export function AccountProvider({ children }) {
         description: 'Your planner is here from your account, the same as on your other devices.',
         icon: UserCheck,
       })
-      return { hasPlanner: true, hasDevicePlanner: false, savedProfile: null }
+      return { hasPlanner: true, savedProfile: null }
     }
 
     // Offline or not set up yet: fall back to the form (it starts from the Google name).
     const savedProfile = await fetchAccountProfile(account.id).catch(() => null)
     if (savedProfile) {
-      const start = getReturningStart(savedProfile, { hasDevicePlanner })
       try {
-        await createAccountData(account.id, { start, details: savedProfile })
+        await createAccountData(account.id, { details: savedProfile })
         notify({
           title: `Welcome back, ${getFirstName({ ...account, name: savedProfile.name || account.name })}`,
-          description: (syncState === 'synced' ? RETURNING_NOTES_WITH_SYNC : RETURNING_NOTES)[start],
+          description: syncState === 'synced' ? RETURNING_NOTE_WITH_SYNC : RETURNING_NOTE,
           icon: UserCheck,
         })
-        return { hasPlanner: true, hasDevicePlanner: false, savedProfile }
+        return { hasPlanner: true, savedProfile }
       } catch {
-        // This browser's old planner couldn't be read: let the person choose in the form, pre-filled.
+        // The planner couldn't be saved here: show the form, pre-filled, so the person can try again.
       }
     }
-    return { hasPlanner: false, hasDevicePlanner, savedProfile }
+    return { hasPlanner: false, savedProfile }
   }, [notify])
 
   /** Save the first-sign-in form to the account and create the planner on this device. Throws with a readable message. */
   const createPlanner = useCallback(async (details) => {
     const account = accountRef.current
     await saveAccountProfile(account, details)
-    await createAccountData(account.id, { start: details.start, details })
+    await createAccountData(account.id, { details })
   }, [])
 
   const sendFeedback = useCallback((values, context) => sendFeedbackRecord(values, context), [])

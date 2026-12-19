@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createSeedData } from '../../data/seed.js'
 import * as accountService from '../../services/accountService.js'
@@ -48,7 +48,6 @@ const PRIYA_PROFILE = {
   occupationLabel: 'Designer',
   dayStart: '08:00',
   dayEnd: '22:30',
-  startMode: 'fresh',
 }
 
 const signedInAs = (account) => authService.restoreSession.mockResolvedValue({ account, error: null })
@@ -177,42 +176,50 @@ describe('returning on another device or browser', () => {
     })
   })
 
-  it('brings back the sample week for someone who started with it', async () => {
+  it('starts empty at level 1, even for someone whose first device began with the sample week', async () => {
     signedInAs(PRIYA)
     accountService.fetchAccountProfile.mockResolvedValue({ ...PRIYA_PROFILE, startMode: 'sample' })
     renderApp('/')
 
-    expect(await screen.findByText(/started with the sample week/)).toBeTruthy()
-    expect(storedPlanner('acc-priya').tasks.length).toBeGreaterThan(0)
+    expect(await screen.findByText('Welcome back, Priya')).toBeTruthy()
+    expect((await screen.findAllByLabelText(/: Level 1 .*XP to next level/)).length).toBeGreaterThan(0)
+    const planner = storedPlanner('acc-priya')
+    expect(planner.tasks).toEqual([])
+    expect(planner.xpEvents).toEqual([])
   })
 
   it('says plans stay on other devices when online sync isn’t set up', async () => {
     signedInAs(PRIYA)
     cloud.fetchCloudPlanner.mockRejectedValue(new cloud.SyncNotSetUpError())
-    accountService.fetchAccountProfile.mockResolvedValue({ ...PRIYA_PROFILE, startMode: 'sample' })
+    accountService.fetchAccountProfile.mockResolvedValue(PRIYA_PROFILE)
     renderApp('/')
 
-    expect(await screen.findByText(/This device starts with the sample week; plans on your other devices stay there/)).toBeTruthy()
+    expect(await screen.findByText('We used your saved details. Plans on your other devices stay there for now.')).toBeTruthy()
   })
 
-  it('keeps the planner already in this browser', async () => {
+  it('leaves the older planner in this browser out of the account', async () => {
     signedInAs(PRIYA)
     accountService.fetchAccountProfile.mockResolvedValue(PRIYA_PROFILE)
     const old = createSeedData()
-    old.tasks[0].title = 'My own task from before'
+    old.tasks[0].title = 'Task from the sample week'
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(old))
     renderApp('/tasks')
 
-    expect(await screen.findByText('My own task from before')).toBeTruthy()
-    expect(screen.getByText(/kept the planner already in this browser/)).toBeTruthy()
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
-    expect(storedPlanner('acc-priya').profile.name).toBe('Priya S')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tasks' })).toBeTruthy()
+    expect(screen.queryByText('Task from the sample week')).toBeNull()
+    expect(storedPlanner('acc-priya').tasks).toEqual([])
+    expect(storedPlanner('acc-priya').xpEvents).toEqual([])
   })
 
-  it('shows the form, pre-filled, when this browser’s old planner can’t be read', async () => {
+  it('shows the form, pre-filled, when the planner can’t be saved on this device', async () => {
     signedInAs(PRIYA)
     accountService.fetchAccountProfile.mockResolvedValue(PRIYA_PROFILE)
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...createSeedData(), schemaVersion: 99 }))
+    const setItem = Storage.prototype.setItem
+    const blockAccountKey = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (key === storageKeyFor('acc-priya')) throw new Error('The storage is full')
+      return setItem.call(this, key, value)
+    })
+    onTestFinished(() => blockAccountKey.mockRestore())
     renderApp('/')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back, Priya' })).toBeTruthy()
@@ -351,23 +358,20 @@ describe('sync between devices', () => {
 })
 
 describe('first sign-in on this device', () => {
-  it('sets up an empty planner from the person’s answers', async () => {
+  it('sets up an empty planner at level 1 from the person’s answers', async () => {
     signedInAs(PRIYA)
     renderApp('/')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Priya' })).toBeTruthy()
     expect(screen.getByLabelText('Your name').value).toBe('Priya Sharma')
-    expect(screen.queryByRole('radio', { name: /Keep what’s on this device/ })).toBeNull()
-
-    // A way to start is required.
-    fireEvent.click(screen.getByRole('button', { name: 'Create my planner' }))
-    expect(await screen.findByText('Choose how to start.')).toBeTruthy()
-    expect(accountService.saveAccountProfile).not.toHaveBeenCalled()
+    // No way to start with sample data: every account begins empty.
+    expect(screen.queryByRole('group', { name: /How would you like to start/ })).toBeNull()
+    expect(screen.queryByRole('radio', { name: /sample/i })).toBeNull()
+    expect(screen.getByText(/You start with an empty planner at level 1/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('radio', { name: 'Working professional' }))
     fireEvent.change(screen.getByLabelText(/Course or role/), { target: { value: 'Product analyst' } })
     fireEvent.change(screen.getByLabelText('Starts at'), { target: { value: '06:30' } })
-    fireEvent.click(screen.getByRole('radio', { name: /Start fresh/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Create my planner' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: /Good morning, Priya/ })).toBeTruthy()
@@ -383,39 +387,33 @@ describe('first sign-in on this device', () => {
       }),
     )
     expect(screen.getByText('Nothing planned today')).toBeTruthy()
+    expect(screen.getAllByLabelText(/: Level 1 .*XP to next level/).length).toBeGreaterThan(0)
     // No Habits card until the Habit Tracker is built.
     expect(screen.queryByRole('region', { name: 'Habits' })).toBeNull()
 
     const planner = storedPlanner('acc-priya')
     expect(planner.tasks).toEqual([])
+    expect(planner.xpEvents).toEqual([])
     expect(planner.profile).toMatchObject({ name: 'Priya Sharma', occupationType: 'professional', dayStart: '06:30' })
   })
 
-  it('can start with the sample week under the person’s own name', async () => {
-    signedInAs(PRIYA)
-    renderApp('/')
-
-    fireEvent.click(await screen.findByRole('radio', { name: /Explore with sample data/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Create my planner' }))
-
-    expect(await screen.findByRole('heading', { level: 1, name: /Good morning, Priya/ })).toBeTruthy()
-    expect(storedPlanner('acc-priya').tasks.length).toBeGreaterThan(0)
-  })
-
-  it('offers to keep the planner already in this browser', async () => {
+  it('starts empty even when this browser still has the sample week from before accounts', async () => {
     signedInAs(PRIYA)
     const old = createSeedData()
-    old.tasks[0].title = 'My own task from before'
+    old.tasks[0].title = 'Task from the sample week'
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(old))
     renderApp('/tasks')
 
-    const keep = await screen.findByRole('radio', { name: /Keep what’s on this device/ })
-    expect(keep.checked).toBe(true)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Priya' })).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: /Keep what’s on this device/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Create my planner' }))
 
-    expect(await screen.findByText('My own task from before')).toBeTruthy()
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
-    expect(storedPlanner('acc-priya').profile.name).toBe('Priya Sharma')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tasks' })).toBeTruthy()
+    expect(screen.queryByText('Task from the sample week')).toBeNull()
+    const planner = storedPlanner('acc-priya')
+    expect(planner.tasks).toEqual([])
+    expect(planner.xpEvents).toEqual([])
+    expect(planner.profile.name).toBe('Priya Sharma')
   })
 
   it('keeps the form and explains when the profile can’t be saved', async () => {
@@ -423,8 +421,7 @@ describe('first sign-in on this device', () => {
     accountService.saveAccountProfile.mockRejectedValueOnce(new Error('We couldn’t save your profile: offline'))
     renderApp('/')
 
-    fireEvent.click(await screen.findByRole('radio', { name: /Start fresh/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Create my planner' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Create my planner' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t save your profile: offline')
     expect(screen.getByRole('button', { name: 'Create my planner' })).toHaveProperty('disabled', false)

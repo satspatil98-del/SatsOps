@@ -17,7 +17,7 @@ function AccountWorkspace({ children }) {
     let isActive = true
     openWorkspace()
       .then((result) => isActive && setWorkspace(result))
-      .catch(() => isActive && setWorkspace({ hasPlanner: false, hasDevicePlanner: false, savedProfile: null }))
+      .catch(() => isActive && setWorkspace({ hasPlanner: false, savedProfile: null }))
     return () => {
       isActive = false
     }
@@ -28,8 +28,7 @@ function AccountWorkspace({ children }) {
     return (
       <OnboardingScreen
         savedProfile={workspace.savedProfile}
-        canKeepDeviceData={workspace.hasDevicePlanner}
-        onDone={() => setWorkspace({ hasPlanner: true, hasDevicePlanner: false, savedProfile: null })}
+        onDone={() => setWorkspace({ hasPlanner: true, savedProfile: null })}
       />
     )
   }

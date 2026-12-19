@@ -1,11 +1,9 @@
 import { createEmptyData, createSeedData, SCHEMA_VERSION } from '../data/seed.js'
 import {
-  clearLocalUserDb,
   getStorageAccount,
   getStorageKey,
   hasStoredDb,
   readDb,
-  readLocalUserDb,
   readThemeHint,
   watchDbWrites,
   writeAccountDb,
@@ -128,29 +126,15 @@ export async function hasAccountData(accountId) {
   return hasStoredDb(accountId)
 }
 
-/** Whether this device has a planner from before sign-in existed, which an account can keep. */
-export async function hasLocalUserData() {
-  return readLocalUserDb() !== null
-}
-
 /**
- * Create a new account's planner on this device.
- * `start`: 'fresh' (empty), 'sample' (the sample week) or 'device' (keep the planner already here).
- * `details`: the first-sign-in form (name, occupation, day hours).
+ * Create a new account's planner on this device. It always starts empty, so
+ * every account begins at level 1 with no XP. `details`: the first-sign-in
+ * form (name, occupation, day hours).
  */
-export async function createAccountData(accountId, { start, details }) {
-  let data
-  if (start === 'device') {
-    const existing = readLocalUserDb()
-    data = existing && existing.schemaVersion <= SCHEMA_VERSION ? migrate(existing) : null
-    if (!data) throw new Error('The planner on this device couldn’t be read. Choose another way to start.')
-  } else {
-    data = start === 'sample' ? createSeedData() : createEmptyData()
-    data.profile.theme = readThemeHint() ?? data.profile.theme
-  }
-
+export async function createAccountData(accountId, { details }) {
+  const data = createEmptyData()
+  data.profile.theme = readThemeHint() ?? data.profile.theme
   data.profile = { ...data.profile, ...pickFields(details, PROFILE_DETAIL_FIELDS), updatedAt: new Date().toISOString() }
   writeAccountDb(accountId, data)
-  if (start === 'device') clearLocalUserDb()
   return data
 }

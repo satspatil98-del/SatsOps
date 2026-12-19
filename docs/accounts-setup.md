@@ -108,7 +108,7 @@ If you'd rather add them yourself: on GitHub, open the repository's **Settings â
 
 1. They open the link and see **Continue with Google**.
 2. Google asks them to choose an account only if more than one Google account is signed in on that phone or browser. The screen says *"to continue to abcdefghijkl.supabase.co"*: that is your Supabase address. A custom domain would change it, but that is a paid add-on and not needed for a preview.
-3. A short setup screen, the first time only: name (filled in from Google), what they do, their course or role, when their day starts and ends, and whether to start empty or explore with sample data.
+3. A short setup screen, the first time only: name (filled in from Google), what they do, their course or role, when their day starts and ends. Every new account starts with an empty planner at level 1.
 4. Their planner. **Send feedback** is in the sidebar and in Settings.
 
 Coming back is quicker:

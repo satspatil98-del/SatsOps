@@ -42,9 +42,6 @@ export function PlannedPage({ navKey }) {
             </ul>
           </div>
         </div>
-        <p className="border-t border-line bg-surface-muted/60 px-6 py-3 text-[13px] text-ink-subtle sm:px-8">
-          Your sample data is already in place. You can complete tasks and check in habits from the dashboard today.
-        </p>
       </Card>
     </div>
   )

@@ -4,7 +4,6 @@ import {
   clearAllData,
   createAccountData,
   hasAccountData,
-  hasLocalUserData,
   loadAppData,
   migrate,
   resetToSampleData,
@@ -90,7 +89,7 @@ describe('accounts on this device', () => {
     expect(storageKeyFor('abc')).toBe(`${STORAGE_KEY}:abc`)
     expect(await hasAccountData('abc')).toBe(false)
 
-    await createAccountData('abc', { start: 'fresh', details })
+    await createAccountData('abc', { details })
     expect(await hasAccountData('abc')).toBe(true)
     expect(await hasAccountData('xyz')).toBe(false)
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
@@ -98,7 +97,7 @@ describe('accounts on this device', () => {
 
   it('starts fresh with an empty planner and the chosen details and theme', async () => {
     window.localStorage.setItem(THEME_HINT_KEY, 'dark')
-    const data = await createAccountData('abc', { start: 'fresh', details })
+    const data = await createAccountData('abc', { details })
     expect(data.schemaVersion).toBe(SCHEMA_VERSION)
     for (const collection of ['tasks', 'fixedEvents', 'events', 'habits', 'goals', 'xpEvents', 'userAchievements']) {
       expect(data[collection]).toEqual([])
@@ -107,34 +106,19 @@ describe('accounts on this device', () => {
     expect(stored(storageKeyFor('abc'))).toEqual(data)
   })
 
-  it('starts with the sample week under the person’s own name', async () => {
-    const data = await createAccountData('abc', { start: 'sample', details })
-    expect(data.tasks.length).toBeGreaterThan(0)
+  it('never starts an account with the sample week or this browser’s older planner', async () => {
+    // A planner from before accounts existed (here, the sample week) stays where it is, unused.
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(createSeedData()))
+    const data = await createAccountData('abc', { details })
+    for (const collection of ['tasks', 'fixedEvents', 'events', 'habits', 'goals', 'xpEvents', 'userAchievements', 'shoppingItems']) {
+      expect(data[collection]).toEqual([])
+    }
     expect(data.profile.name).toBe('Priya Sharma')
-  })
-
-  it('can keep the planner already on this device, upgrading it and freeing the old key', async () => {
-    const old = { ...createSeedData(), schemaVersion: 2 }
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(old))
-    expect(await hasLocalUserData()).toBe(true)
-
-    const data = await createAccountData('abc', { start: 'device', details })
-    expect(data.schemaVersion).toBe(SCHEMA_VERSION)
-    expect(data.tasks).toHaveLength(old.tasks.length)
-    expect(data.profile.name).toBe('Priya Sharma')
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
-    expect(await hasLocalUserData()).toBe(false)
-  })
-
-  it('refuses to keep device data it cannot read', async () => {
-    await expect(createAccountData('abc', { start: 'device', details })).rejects.toThrow(/couldn’t be read/)
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION + 1 }))
-    await expect(createAccountData('abc', { start: 'device', details })).rejects.toThrow(/couldn’t be read/)
     expect(window.localStorage.getItem(STORAGE_KEY)).not.toBeNull()
   })
 
   it('reads, resets and clears the selected account only, keeping its profile', async () => {
-    await createAccountData('abc', { start: 'fresh', details })
+    await createAccountData('abc', { details })
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(createSeedData()))
     selectStorageAccount('abc')
 

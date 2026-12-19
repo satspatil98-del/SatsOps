@@ -1,12 +1,13 @@
 import { AlertTriangle } from 'lucide-react'
-import { useAppActions, useAppState } from '../../state/hooks.js'
+import { useAccount, useAppActions, useAppState } from '../../state/hooks.js'
 import { Button } from '../ui/Button.jsx'
 import { SplashScreen } from './SplashScreen.jsx'
 
 /** Full-screen loading or error state shown before data is ready. */
 export function AppStatusScreen() {
   const { status, error } = useAppState()
-  const { resetSampleData } = useAppActions()
+  const { resetSampleData, startFresh } = useAppActions()
+  const isSignedIn = useAccount().status === 'signed-in'
 
   if (status !== 'error') return <SplashScreen />
 
@@ -22,8 +23,9 @@ export function AppStatusScreen() {
           <Button variant="primary" onClick={() => window.location.reload()}>
             Reload
           </Button>
-          <Button variant="ghost" onClick={resetSampleData}>
-            Start again with sample data
+          {/* A real account starts again empty; only the local build has the sample week. */}
+          <Button variant="ghost" onClick={isSignedIn ? startFresh : resetSampleData}>
+            {isSignedIn ? 'Start again with an empty planner' : 'Start again with sample data'}
           </Button>
         </div>
       </div>

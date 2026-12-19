@@ -15,24 +15,6 @@ import { cn } from '../../lib/cn.js'
 import { useAccount } from '../../state/hooks.js'
 import { AccountScreenLayout } from './components/AccountScreenLayout.jsx'
 
-const START_CHOICES = [
-  {
-    value: 'fresh',
-    title: 'Start fresh',
-    text: 'An empty planner. Add your own classes, exams and tasks.',
-  },
-  {
-    value: 'sample',
-    title: 'Explore with sample data',
-    text: 'A sample MBA week with classes, tasks and XP, so you can try every feature. Clear it any time in Settings.',
-  },
-  {
-    value: 'device',
-    title: 'Keep what’s on this device',
-    text: 'Use the planner already saved in this browser.',
-  },
-]
-
 const CHOICE_CLASSES =
   'cursor-pointer rounded-lg border border-line bg-surface shadow-card transition-[border-color,background-color,box-shadow] duration-150 hover:border-line-strong has-checked:border-brand-500 has-checked:bg-brand-50/60 has-focus-visible:ring-3 has-focus-visible:ring-brand-500/25 dark:has-checked:bg-brand-500/10'
 
@@ -49,9 +31,9 @@ function SectionHeading({ id, title, description }) {
   )
 }
 
-function OnboardingForm({ account, defaults, isReturning, canKeepDeviceData, onDone }) {
+function OnboardingForm({ account, defaults, isReturning, onDone }) {
   const { createPlanner } = useAccount()
-  const [values, setValues] = useState({ ...defaults, start: canKeepDeviceData ? 'device' : '' })
+  const [values, setValues] = useState(defaults)
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -65,11 +47,10 @@ function OnboardingForm({ account, defaults, isReturning, canKeepDeviceData, onD
 
   const set = (field) => (event) => setValues((current) => ({ ...current, [field]: event.target.value }))
   const occupation = OCCUPATION_OPTIONS.find((option) => option.value === values.occupationType)
-  const startChoices = START_CHOICES.filter((choice) => choice.value !== 'device' || canKeepDeviceData)
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const result = validateOnboardingInput(values, { canKeepDeviceData })
+    const result = validateOnboardingInput(values)
     setErrors(result.errors)
     if (!result.isValid) {
       setAttempt((count) => count + 1)
@@ -93,7 +74,7 @@ function OnboardingForm({ account, defaults, isReturning, canKeepDeviceData, onD
       </h1>
       <p className="mt-1.5 text-[15px] text-ink-muted">
         {isReturning
-          ? 'Check your details, then choose how to start on this device.'
+          ? 'Check your details to set up SatsOps on this device.'
           : 'A few details to set up your planner. It takes under a minute.'}
       </p>
 
@@ -183,42 +164,6 @@ function OnboardingForm({ account, defaults, isReturning, canKeepDeviceData, onD
           </div>
         </section>
 
-        <section>
-          <fieldset aria-describedby={errors.start ? 'onboarding-start-error' : undefined}>
-            <legend className={cn(HEADING_CLASSES, 'mb-4')}>How would you like to start?</legend>
-            <div className="space-y-2.5">
-              {startChoices.map((choice) => (
-                <label key={choice.value} className={cn(CHOICE_CLASSES, 'group flex gap-3 p-3.5')}>
-                  <input
-                    type="radio"
-                    name="start"
-                    value={choice.value}
-                    checked={values.start === choice.value}
-                    onChange={set('start')}
-                    aria-invalid={errors.start ? true : undefined}
-                    className="peer sr-only"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-white transition-colors peer-checked:border-brand-600 peer-checked:bg-brand-600"
-                  >
-                    {values.start === choice.value && <Check size={12} strokeWidth={3} />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-ink">{choice.title}</span>
-                    <span className="mt-0.5 block text-[13px] text-ink-muted">{choice.text}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-            {errors.start && (
-              <p id="onboarding-start-error" className="mt-2 text-[12.5px] text-rose-600 dark:text-rose-400">
-                {errors.start}
-              </p>
-            )}
-          </fieldset>
-        </section>
-
         <div>
           {submitError && (
             <p
@@ -239,8 +184,8 @@ function OnboardingForm({ account, defaults, isReturning, canKeepDeviceData, onD
             {isSaving ? 'Setting up…' : 'Create my planner'}
           </Button>
           <p className="mt-3 text-[12.5px] leading-relaxed text-ink-subtle">
-            Your name and what you do are saved to your account, so the person who shared SatsOps knows who is
-            testing. Your planner itself stays on this device.
+            You start with an empty planner at level 1. Your details and planner are saved to your account, so
+            they are the same on every device you sign in on.
           </p>
         </div>
       </form>
@@ -249,10 +194,10 @@ function OnboardingForm({ account, defaults, isReturning, canKeepDeviceData, onD
 }
 
 /**
- * First sign-in: name, occupation, day hours and how to start. Returning
- * accounts normally skip it; `savedProfile` pre-fills it when they can't.
+ * First sign-in: name, occupation and day hours. Every planner starts empty.
+ * Returning accounts normally skip it; `savedProfile` pre-fills it when they can't.
  */
-export function OnboardingScreen({ savedProfile = null, canKeepDeviceData, onDone }) {
+export function OnboardingScreen({ savedProfile = null, onDone }) {
   usePageTitle('Set up your planner')
   const { account, signOut } = useAccount()
 
@@ -271,7 +216,6 @@ export function OnboardingScreen({ savedProfile = null, canKeepDeviceData, onDon
         account={account}
         defaults={getOnboardingDefaults(account, savedProfile)}
         isReturning={Boolean(savedProfile)}
-        canKeepDeviceData={canKeepDeviceData}
         onDone={onDone}
       />
     </AccountScreenLayout>

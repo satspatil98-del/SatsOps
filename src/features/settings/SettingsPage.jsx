@@ -252,11 +252,6 @@ export function SettingsPage() {
             </div>
           ))}
         </dl>
-        <p className="border-t border-line px-5 py-3 text-[12.5px] text-ink-subtle">
-          {isSignedIn
-            ? 'Profile editing arrives in Phase 6.'
-            : 'Profile editing and occupation-based setup arrive with user accounts in Phase 6.'}
-        </p>
       </Card>
 
       <Card aria-labelledby="data-title">
@@ -269,19 +264,18 @@ export function SettingsPage() {
               <span className="text-[13px] font-medium text-ink-muted">This device</span>
             </SettingRow>
           )}
-          <ConfirmActionRow
-            label="Reset sample data"
-            description="Restore the original demo tasks, habits, goals and XP."
-            warning={
-              isSignedIn
-                ? 'This replaces all tasks, habits, goals and XP with the original sample data, on every device you sign in on. Your profile and theme are kept.'
-                : 'This replaces all tasks, habits, goals and XP with the original sample data. Your theme is kept.'
-            }
-            buttonLabel="Reset…"
-            confirmLabel="Reset data"
-            icon={RotateCcw}
-            onConfirm={resetSampleData}
-          />
+          {/* The sample week is only for the local build (no accounts); a real account never gets it. */}
+          {!isSignedIn && (
+            <ConfirmActionRow
+              label="Reset sample data"
+              description="Restore the original demo tasks, habits, goals and XP."
+              warning="This replaces all tasks, habits, goals and XP with the original sample data. Your theme is kept."
+              buttonLabel="Reset…"
+              confirmLabel="Reset data"
+              icon={RotateCcw}
+              onConfirm={resetSampleData}
+            />
+          )}
           {isSignedIn && (
             <ConfirmActionRow
               label="Clear everything"

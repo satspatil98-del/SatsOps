@@ -69,16 +69,6 @@ export function hasStoredDb(accountId) {
   return readKey(storageKeyFor(accountId)) !== null
 }
 
-/** The planner saved on this device before accounts existed, or null. */
-export function readLocalUserDb() {
-  return readKey(STORAGE_KEY)
-}
-
-/** Remove the pre-accounts planner once an account has taken it over. */
-export function clearLocalUserDb() {
-  window.localStorage.removeItem(STORAGE_KEY)
-}
-
 /** Which account's data is selected (null = the local user). */
 export const getStorageAccount = () => (activeKey === STORAGE_KEY ? null : activeKey.slice(STORAGE_KEY.length + 1))
 

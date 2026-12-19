@@ -170,7 +170,7 @@ made by a script that opens a local copy of the built site at 360 × 640 and 3×
 | Section | Answer |
 | --- | --- |
 | Privacy policy | `https://satspatil98-del.github.io/SatsOps/privacy.html` |
-| App access | All or some functionality is restricted. Instructions: "Sign in with any Google account. On first sign-in, choose *Explore with sample data* to see a full sample week." |
+| App access | All or some functionality is restricted. Instructions: "Sign in with any Google account and fill in the short setup form. A new account starts with an empty planner at level 1: use *Add* on the home screen to add a task, class or exam, and tick a task to earn XP." |
 | Ads | No, the app has no ads |
 | Content rating | Category: Utility, productivity, communication or other. No violence, sexual content, bad language, drugs, gambling or user-to-user interaction; no location sharing; no purchases. Expected rating: Everyone / 3+ |
 | Target audience | 18 and over (keeps it out of Google's Families programme) |

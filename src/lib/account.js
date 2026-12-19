@@ -13,7 +13,6 @@ export const OCCUPATION_OPTIONS = [
 export const OCCUPATION_LABELS = Object.fromEntries(OCCUPATION_OPTIONS.map((option) => [option.value, option.label]))
 
 /** How a new planner starts: empty, with the sample week, or with the data already on this device. */
-export const START_OPTIONS = ['fresh', 'sample', 'device']
 
 export const NAME_MAX_LENGTH = 60
 export const LABEL_MAX_LENGTH = 60
@@ -51,14 +50,15 @@ export function getOnboardingDefaults(account, savedProfile) {
 }
 
 /** Validate the first-sign-in form. Returns `{ values, errors, isValid }`. */
-export function validateOnboardingInput(input, { canKeepDeviceData = false } = {}) {
+export function validateOnboardingInput(input) {
   const values = {
     name: (input.name ?? '').trim().replace(/\s+/g, ' '),
     occupationType: OCCUPATION_LABELS[input.occupationType] ? input.occupationType : 'other',
     occupationLabel: (input.occupationLabel ?? '').trim().replace(/\s+/g, ' '),
     dayStart: input.dayStart ?? '',
     dayEnd: input.dayEnd ?? '',
-    start: input.start,
+    // Every new account starts with an empty planner: level 1, no XP.
+    start: 'fresh',
   }
   const errors = {}
 
@@ -72,9 +72,6 @@ export function validateOnboardingInput(input, { canKeepDeviceData = false } = {
   if (!TIME_PATTERN.test(values.dayStart)) errors.dayStart = 'Enter a time.'
   if (!TIME_PATTERN.test(values.dayEnd)) errors.dayEnd = 'Enter a time.'
   else if (!errors.dayStart && values.dayEnd <= values.dayStart) errors.dayEnd = 'Your day should end after it starts.'
-
-  const allowedStarts = canKeepDeviceData ? START_OPTIONS : START_OPTIONS.filter((option) => option !== 'device')
-  if (!allowedStarts.includes(values.start)) errors.start = 'Choose how to start.'
 
   return { values, errors, isValid: Object.keys(errors).length === 0 }
 }
@@ -107,18 +104,7 @@ export function fromProfileRow(row) {
     occupationLabel: row.occupation_label ?? '',
     dayStart: row.day_start ?? '07:00',
     dayEnd: row.day_end ?? '23:00',
-    startMode: START_OPTIONS.includes(row.start_mode) ? row.start_mode : null,
   }
-}
-
-/**
- * How a returning account's planner starts on a device that has none yet, so
- * the setup form isn't shown again: keep the planner already in this browser,
- * otherwise the sample week if that is how they first started, otherwise empty.
- */
-export function getReturningStart(savedProfile, { hasDevicePlanner = false } = {}) {
-  if (hasDevicePlanner) return 'device'
-  return savedProfile?.startMode === 'sample' ? 'sample' : 'fresh'
 }
 
 /** A friendly sentence for a failed sign-in (cancelled, misconfigured or offline). */
