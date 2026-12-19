@@ -87,7 +87,7 @@ export function TodayHero() {
         <div className="relative">
           <SkyScene now={data.now} className="rounded-t-[11px]" />
           {/* Muted text sits on the sky, so it uses the stronger muted colour. */}
-          <div className="relative grid gap-6 p-5 pb-14 [--app-ink-subtle:var(--app-ink-muted)] sm:p-6 sm:pb-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:px-8 lg:pt-7 lg:pb-20">
+          <div className="relative grid grid-cols-1 gap-6 p-5 pb-14 max-[389px]:px-4 [--app-ink-subtle:var(--app-ink-muted)] sm:p-6 sm:pb-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:px-8 lg:pt-7 lg:pb-20">
             {/* A soft shadow keeps light text readable where it crosses the moon or a sunset. */}
             <div className="min-w-0 dark:[text-shadow:0_1px_10px_rgb(2_6_23/0.5)]">
               <p className="text-[13px] font-medium text-ink-subtle">{formatLongDate(today)}</p>
@@ -101,8 +101,8 @@ export function TodayHero() {
             </div>
 
             {/* Frosted panel, so the rings and numbers stay readable whatever the sky behind them. */}
-            <div className="flex items-center gap-4 rounded-xl bg-surface/60 p-3.5 ring-1 ring-white/60 backdrop-blur-md sm:gap-7 sm:pr-5 dark:bg-surface/45 dark:ring-white/10">
-              <ActivityRings progress={progress} showHabits={showsHabits} size={124} className="max-sm:[--rings-size:104px]" />
+            <div className="flex items-center gap-4 rounded-xl bg-surface/60 p-3.5 max-[389px]:gap-3 max-[389px]:p-3 ring-1 ring-white/60 backdrop-blur-md sm:gap-7 sm:pr-5 dark:bg-surface/45 dark:ring-white/10">
+              <ActivityRings progress={progress} showHabits={showsHabits} size={124} className="max-[359px]:[--rings-size:78px] min-[360px]:max-[389px]:[--rings-size:92px] min-[390px]:max-sm:[--rings-size:104px]" />
               <ul className="min-w-0 flex-1 space-y-2.5 text-[13px] sm:max-w-60 lg:w-48 lg:flex-none">
                 <LegendRow dotClass="bg-brand-500" label="Tasks" value={`${progress.tasksDone} of ${progress.tasksTotal}`} />
                 {showsHabits ? (
