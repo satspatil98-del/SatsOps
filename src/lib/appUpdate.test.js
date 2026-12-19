@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isOutdatedAppError } from './appUpdate.js'
+import { isNewerBuild, isOutdatedAppError, shouldReloadForUpdate } from './appUpdate.js'
 
 describe('isOutdatedAppError', () => {
   it('recognises a code file that has gone, in every browser', () => {
@@ -19,5 +19,30 @@ describe('isOutdatedAppError', () => {
     expect(isOutdatedAppError(new TypeError('Failed to fetch'))).toBe(false)
     expect(isOutdatedAppError(null)).toBe(false)
     expect(isOutdatedAppError({ message: 42 })).toBe(false)
+  })
+})
+
+describe('isNewerBuild', () => {
+  it('is true only when the live build is another real build', () => {
+    expect(isNewerBuild('8b26155aaa', 'c0ffee1bbb')).toBe(true)
+    expect(isNewerBuild('8b26155aaa', '8b26155aaa')).toBe(false)
+    expect(isNewerBuild('8b26155aaa', null)).toBe(false) // couldn't check (offline)
+    expect(isNewerBuild('dev', 'c0ffee1bbb')).toBe(false) // running locally
+    expect(isNewerBuild('8b26155aaa', 'dev')).toBe(false)
+  })
+})
+
+describe('shouldReloadForUpdate', () => {
+  const safe = { hasOpenDialog: false, alreadyTried: false }
+
+  it('reloads when the page is out of sight or another page was opened', () => {
+    expect(shouldReloadForUpdate({ moment: 'hidden', ...safe })).toBe(true)
+    expect(shouldReloadForUpdate({ moment: 'navigated', ...safe })).toBe(true)
+  })
+
+  it('never while a form is open, never in the middle of using a page, and only once per version', () => {
+    expect(shouldReloadForUpdate({ moment: 'hidden', hasOpenDialog: true, alreadyTried: false })).toBe(false)
+    expect(shouldReloadForUpdate({ moment: 'checked', ...safe })).toBe(false)
+    expect(shouldReloadForUpdate({ moment: 'navigated', hasOpenDialog: false, alreadyTried: true })).toBe(false)
   })
 })

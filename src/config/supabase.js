@@ -7,5 +7,8 @@
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? ''
 export const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''
 
+/** Commit id of this build ("dev" locally); the deploy also writes it to version.json. */
+export const BUILD_ID = import.meta.env.VITE_APP_VERSION || 'dev'
+
 /** Short commit id of this build, sent with feedback ("dev" locally). */
-export const APP_VERSION = (import.meta.env.VITE_APP_VERSION ?? 'dev').slice(0, 7)
+export const APP_VERSION = BUILD_ID.slice(0, 7)
