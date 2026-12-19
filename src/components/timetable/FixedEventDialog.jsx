@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Info, Trash2 } from 'lucide-react'
 import { Button } from '../ui/Button.jsx'
 import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog.jsx'
 import { Field, SelectInput, TextInput } from '../ui/FormControls.jsx'
 import { DayPicker } from './DayPicker.jsx'
+import { formatShortDate } from '../../lib/dates.js'
 import { FIXED_EVENT_CATEGORIES, getFixedEventStart, validateFixedEventInput } from '../../lib/timetable.js'
 import { useAppActions, useToday } from '../../state/hooks.js'
 
@@ -37,6 +38,8 @@ function FixedEventForm({ fixedEvent, defaultStartDate, onClose }) {
     validFrom: (fixedEvent ? getFixedEventStart(fixedEvent) : defaultStartDate) || today,
     validTo: fixedEvent?.validTo ?? '',
   }))
+  // Saved before the form had a first day (or imported): say which day it is showing from.
+  const guessedStart = fixedEvent && !fixedEvent.validFrom ? getFixedEventStart(fixedEvent) : null
   const [errors, setErrors] = useState({})
   const [isSaving, setIsSaving] = useState(false)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
@@ -103,7 +106,18 @@ function FixedEventForm({ fixedEvent, defaultStartDate, onClose }) {
               <TextInput id={fieldId('validTo')} type="date" value={form.validTo} min={form.validFrom || undefined} onChange={update('validTo')} error={errors.validTo} />
             </Field>
           </div>
-          <p className="mt-1.5 text-[12.5px] text-ink-subtle">It shows on your calendar from the first day. Leave the last day empty if it keeps going.</p>
+          <p className="mt-1.5 text-[12.5px] text-ink-subtle">
+            Pick the day it really started, even a past one, and those weeks show on your calendar too. Leave the last day empty if it keeps going.
+          </p>
+          {guessedStart && (
+            <p className="mt-2 flex gap-2 rounded-lg bg-brand-50 px-3 py-2.5 text-[12.5px] text-brand-700 dark:bg-brand-500/10 dark:text-brand-200">
+              <Info size={16} aria-hidden="true" className="mt-px shrink-0" />
+              <span>
+                This was saved without a first day, so it shows from {formatShortDate(guessedStart)}, the day you added it. If it started earlier, change the
+                first day and save.
+              </span>
+            </p>
+          )}
         </div>
 
         <Field label="Location" htmlFor={fieldId('location')} optional>

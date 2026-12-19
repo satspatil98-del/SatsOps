@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
 import { chooseAdd } from '../../test/addMenu.js'
+import { createEmptyData } from '../../data/seed.js'
 
 // Friday 11 December 2026, 09:00
 pinToday()
@@ -205,6 +206,55 @@ describe('Weekly classes start on their first day', () => {
     await router.navigate('/schedule?view=day&date=2026-11-28')
     expect(await screen.findByRole('region', { name: 'Saturday 28 November' })).toBeTruthy()
     expect(lowerBody('Saturday 28 November')).toHaveLength(0)
+  })
+
+  it('a class saved without a first day says so, and an earlier first day brings back the past weeks', async () => {
+    // Entered today (Fri 11 Dec) before the form had a first day, though the gym started on Sat 28 Nov.
+    const planner = createEmptyData()
+    planner.fixedEvents.push({
+      id: 'gym',
+      userId: planner.profile.userId,
+      createdAt: '2026-12-11T08:30:00',
+      updatedAt: '2026-12-11T08:30:00',
+      title: 'Lower body',
+      category: 'session',
+      daysOfWeek: [6],
+      startTime: '18:00',
+      endTime: '20:00',
+      location: 'Gym',
+      source: 'manual',
+      sourceFile: null,
+    })
+    localStorage.setItem('satsops:v1', JSON.stringify(planner))
+    const { router } = await renderSchedule('/schedule?view=day&date=2026-12-05')
+    expect(lowerBody('Saturday 5 December')).toHaveLength(0)
+
+    await router.navigate('/schedule?view=day&date=2026-12-12')
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Lower body/ }))[0])
+    let form = dialog('Edit class or commitment')
+    expect(within(form).getByLabelText('First day').value).toBe('2026-12-11')
+    expect(within(form).getByText(/saved without a first day, so it shows from 11 Dec 2026, the day you added it/)).toBeTruthy()
+    fireEvent.change(within(form).getByLabelText('First day'), { target: { value: '2026-11-28' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit class or commitment' })).toBeNull())
+
+    for (const [date, name] of [
+      ['2026-12-05', 'Saturday 5 December'],
+      ['2026-11-28', 'Saturday 28 November'],
+    ]) {
+      await router.navigate(`/schedule?view=day&date=${date}`)
+      expect(await screen.findByRole('region', { name })).toBeTruthy()
+      expect(lowerBody(name)).toHaveLength(1)
+    }
+    await router.navigate('/schedule?view=day&date=2026-11-21')
+    expect(await screen.findByRole('region', { name: 'Saturday 21 November' })).toBeTruthy()
+    expect(lowerBody('Saturday 21 November')).toHaveLength(0)
+
+    await router.navigate('/schedule?view=day&date=2026-11-28')
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Lower body/ }))[0])
+    form = dialog('Edit class or commitment')
+    expect(within(form).getByLabelText('First day').value).toBe('2026-11-28')
+    expect(within(form).queryByText(/saved without a first day/)).toBeNull()
   })
 
   it('the first day can be moved, and a last day ends it', async () => {
