@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import {
+  CircleCheck,
   CircleUserRound,
   Coins,
   Database,
+  Download,
   Eraser,
   LogOut,
   MessageSquareText,
@@ -12,6 +14,7 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Smartphone,
   Sun,
   UserRound,
 } from 'lucide-react'
@@ -23,6 +26,7 @@ import { Button } from '../../components/ui/Button.jsx'
 import { Card, CardHeader } from '../../components/ui/Card.jsx'
 import { SelectInput } from '../../components/ui/FormControls.jsx'
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx'
+import { useInstallApp } from '../../hooks/useInstallApp.js'
 import { useNow } from '../../hooks/useNow.js'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
 import { OCCUPATION_LABELS } from '../../lib/account.js'
@@ -113,6 +117,42 @@ function AccountCard() {
   )
 }
 
+const INSTALL_HINTS = {
+  prompt: 'It opens full screen from its own icon, like any other app, and updates arrive by themselves.',
+  ios: 'In Safari, tap Share, then Add to Home Screen. It then opens full screen from its own icon.',
+  manual:
+    'Open your browser’s menu and choose Install app or Add to Home screen. From WhatsApp or Instagram, open the link in Chrome or Safari first.',
+  installed: 'Installed. Open SatsOps from your home screen or app list.',
+}
+
+/** Add SatsOps to the home screen. Hidden inside the installed app, where there is nothing to do. */
+function InstallCard() {
+  const { mode, install } = useInstallApp()
+
+  if (mode === 'app') return null
+
+  return (
+    <Card aria-labelledby="install-title">
+      <CardHeader icon={Smartphone} title="Install the app" titleId="install-title" />
+      <div className="divide-y divide-line border-t border-line">
+        <SettingRow label="SatsOps on your home screen" description={INSTALL_HINTS[mode]}>
+          {mode === 'prompt' && (
+            <Button size="sm" variant="primary" icon={Download} onClick={install}>
+              Install app
+            </Button>
+          )}
+          {mode === 'installed' && (
+            <span role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
+              <CircleCheck size={16} aria-hidden="true" />
+              Installed
+            </span>
+          )}
+        </SettingRow>
+      </div>
+    </Card>
+  )
+}
+
 /** Whether the planner is in sync with the account, with Sync now (signed in only). */
 function SyncRow() {
   const { syncStatus, syncNow } = useAccount()
@@ -155,9 +195,11 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Settings" description="Appearance, currency, profile and your data." />
+      <PageHeader title="Settings" description="Your account, the app, appearance, currency, profile and your data." />
 
       <AccountCard />
+
+      <InstallCard />
 
       <Card aria-labelledby="appearance-title">
         <CardHeader icon={Palette} title="Appearance" titleId="appearance-title" />
