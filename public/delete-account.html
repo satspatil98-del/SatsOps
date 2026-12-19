@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Delete your account · SatsOps</title>
+    <meta name="description" content="How to delete your SatsOps account and everything in it: in the app, under Settings." />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --canvas: #fafafa;
+        --surface: #ffffff;
+        --ink: #18181b;
+        --muted: #52525b;
+        --line: #e4e4e7;
+        --brand: #4f46e5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #0c0c0e;
+          --surface: #151518;
+          --ink: #f4f4f5;
+          --muted: #a1a1aa;
+          --line: #27272a;
+          --brand: #a5b4fc;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font: 15px/1.65 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 4rem;
+      }
+      .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--ink);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .back img {
+        width: 28px;
+        height: 28px;
+      }
+      h1 {
+        margin: 2rem 0 0.25rem;
+        font-size: 1.75rem;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+      }
+      .updated {
+        margin: 0 0 2rem;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      section {
+        margin-top: 1rem;
+        padding: 1.25rem 1.25rem 0.25rem;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+      h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1rem;
+      }
+      p,
+      ul {
+        margin: 0 0 1rem;
+        color: var(--muted);
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+      li + li {
+        margin-top: 0.25rem;
+      }
+      strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      a {
+        color: var(--brand);
+        text-underline-offset: 2px;
+      }
+      ol {
+        margin: 0 0 1rem;
+        padding-left: 1.25rem;
+        color: var(--muted);
+      }
+      a:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="back" href="./"><img src="favicon.svg" alt="" />SatsOps</a>
+
+      <h1>Delete your SatsOps account</h1>
+      <p class="updated">Last updated 19 December 2026</p>
+
+      <p>
+        You can delete your SatsOps account and everything in it yourself, at any time. This works the same on the
+        website and in the SatsOps app from Google Play.
+      </p>
+
+      <section aria-labelledby="how">
+        <h2 id="how">How to delete it</h2>
+        <ol>
+          <li>Open <a href="./">SatsOps</a> and sign in with the same Google account.</li>
+          <li>Go to <strong><a href="./settings">Settings</a></strong>.</li>
+          <li>Under <strong>Account</strong>, choose <strong>Delete account…</strong>, then <strong>Delete my account</strong>.</li>
+        </ol>
+        <p>Your account is deleted straight away. Signing in with Google again later starts a new, empty account.</p>
+      </section>
+
+      <section aria-labelledby="what">
+        <h2 id="what">What is deleted</h2>
+        <ul>
+          <li><strong>Your account:</strong> the sign-in record with your Google name, email and photo link.</li>
+          <li><strong>Your profile:</strong> your answers from setup (name, occupation, day start and end, time zone).</li>
+          <li>
+            <strong>Your planner:</strong> classes, exams, tasks, habits, goals, XP and your Cart Compass shopping list.
+          </li>
+          <li><strong>Your feedback:</strong> ratings and comments you sent from the app.</li>
+        </ul>
+        <p>SatsOps keeps nothing about you afterwards.</p>
+      </section>
+
+      <section aria-labelledby="devices">
+        <h2 id="devices">On your phones and computers</h2>
+        <p>
+          The device you delete from is cleared. Other devices where you used SatsOps are signed out within the hour,
+          but the copy of your planner saved in that browser stays there until you clear SatsOps’ site data in the
+          browser’s settings, or uninstall the app.
+        </p>
+        <p>
+          To stop SatsOps having access to your Google account as well, remove it from
+          <a href="https://myaccount.google.com/connections">your Google account’s third-party connections</a>.
+        </p>
+      </section>
+
+      <section aria-labelledby="questions">
+        <h2 id="questions">Questions</h2>
+        <p>
+          Use Send feedback in the app, or open an issue on
+          <a href="https://github.com/satspatil98-del/SatsOps">GitHub</a> (please don’t post your email there). See also
+          the <a href="privacy.html">privacy policy</a>.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

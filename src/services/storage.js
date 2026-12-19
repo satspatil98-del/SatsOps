@@ -129,6 +129,16 @@ export function writeLastAccount({ email, name }) {
   }
 }
 
+/** After deleting an account: remove its planner from this device, and "Continue as …" if it was this account. */
+export function forgetAccount(accountId, email) {
+  try {
+    window.localStorage.removeItem(storageKeyFor(accountId))
+    if (email && readLastAccount()?.email === email) window.localStorage.removeItem(LAST_ACCOUNT_KEY)
+  } catch {
+    // Private browsing can refuse storage; nothing was kept there then.
+  }
+}
+
 /**
  * Read, apply `mutate(db)` (which returns the value to resolve with), then persist.
  * Changed items are stamped and removed ones noted, so other devices can follow (`recordChanges`).

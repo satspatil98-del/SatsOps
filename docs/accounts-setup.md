@@ -6,7 +6,7 @@ Until it is done, the live app works as before: no sign-in, sample data, everyth
 
 **What you will hand over at the end:** two values, the **Project URL** and the **publishable key**. Both are public by design: they ship inside the web page, and the database rules (Row-Level Security) decide what anyone can read or write.
 
-**Already set up sign-in before sync existed?** Only step 6 is new: run `supabase/schema.sql` again (see [Turning on sync](#turning-on-sync)).
+**Already set up sign-in before?** Run `supabase/schema.sql` again whenever this guide or the app asks: it adds what is new (sync, then **Delete my account**) and keeps everything else. See [Turning on sync](#turning-on-sync) and [Turning on Delete my account](#turning-on-delete-my-account).
 
 **Never share or commit:** the Supabase `service_role` / secret key, the database password, or the Google **client secret**. The client secret goes only into Supabase (step 3).
 
@@ -126,6 +126,16 @@ If sign-in was set up before sync existed, the `planners` table is missing and *
 2. Paste all of [`supabase/schema.sql`](../supabase/schema.sql) again and click **Run**. It only adds what is missing ("Success. No rows returned").
 3. Reload the app. The first sync on each device combines what that browser has with the account's copy, so everything added in either browser appears in both.
 
+## Turning on Delete my account
+
+Google Play requires that people can delete their account from inside the app. **Settings → Account → Delete my account** calls a small database function, `delete_my_account`, which deletes the signed-in person's own login; their profile, planner and feedback go with it. It can only ever delete the account that is signed in.
+
+1. Supabase → **SQL Editor** → **New query**.
+2. Paste all of [`supabase/schema.sql`](../supabase/schema.sql) again and click **Run** ("Success. No rows returned"). If it asks to confirm a "destructive operation", choose **Run this query**: that is the `drop policy if exists` lines, which put the same rules back.
+3. To check it without deleting your own account: **Database → Functions** lists `delete_my_account`.
+
+Until this is done, the button says "deleting accounts isn't switched on yet" and deletes nothing. The public page that explains deletion (needed for the Play Store listing) is `delete-account.html` on the live site.
+
 ## Reading sign-ups and feedback
 
 - **Who signed up:** Supabase → **Table Editor → profiles** (name, email, occupation, course or role, day hours, when they last opened the app). **Authentication → Users** lists every Google account that signed in.
@@ -151,6 +161,7 @@ If sign-in was set up before sync existed, the `planners` table is missing and *
 | After choosing an account you land on the Supabase page or a blank page | Step 5: the Redirect URL must end in `/SatsOps/**` |
 | Setup screen says it couldn't save | Step 6: run `schema.sql` |
 | **Settings → Sync** says **Not switched on** | Supabase says there is no `planners` table. Check **Table Editor** in the project the app uses (its address is the Project URL). If `planners` isn't listed, run `schema.sql` again ([Turning on sync](#turning-on-sync)); if the SQL Editor asks to confirm a "destructive operation" (the `drop policy if exists` lines), choose **Run this query**. If `planners` is listed, run `notify pgrst, 'reload schema';`. Then press **Sync now** |
+| **Delete my account** says "deleting accounts isn't switched on yet" | Run `schema.sql` again ([Turning on Delete my account](#turning-on-delete-my-account)) |
 | **Settings → Sync** says **Update needed** | A newer version of the app saved the planner: reload the page |
 | Sign-in stopped working after a quiet week | Free Supabase projects pause after 7 days without use. Open the project in Supabase and click **Restore** |
 

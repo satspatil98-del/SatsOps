@@ -25,6 +25,7 @@ vi.mock('../../services/accountService.js', () => ({
   saveAccountProfile: vi.fn(async () => {}),
   recordVisit: vi.fn(async () => {}),
   sendFeedback: vi.fn(async () => {}),
+  deleteAccount: vi.fn(async () => {}),
 }))
 
 // Each account's online planner lives in memory here (see syncService.test.js for the sync rules).
@@ -468,6 +469,60 @@ describe('account in Settings', () => {
     expect(await screen.findByText('Your planner is empty')).toBeTruthy()
     expect(storedPlanner('acc-priya').tasks).toEqual([])
     expect(storedPlanner('acc-priya').profile.name).toBe('Priya Sharma')
+  })
+})
+
+describe('deleting the account', () => {
+  const accountCard = () => screen.getByRole('region', { name: 'Account' })
+
+  it('asks first, then deletes it and forgets it on this device, without sending anything back', async () => {
+    signedInAs(PRIYA)
+    givePlanner()
+    renderApp('/settings')
+    await screen.findByText('Synced just now')
+    expect(onlinePlanner()).not.toBeNull()
+    // Supabase deletes the login, and with it the online planner.
+    accountService.deleteAccount.mockImplementation(async () => onlinePlanners.delete('acc-priya'))
+
+    fireEvent.click(within(accountCard()).getByRole('button', { name: 'Delete account…' }))
+    const confirm = screen.getByRole('dialog', { name: 'Delete your account?' })
+    expect(within(confirm).getByText(/permanently deletes the SatsOps account for priya@example.com/)).toBeTruthy()
+    expect(accountService.deleteAccount).not.toHaveBeenCalled()
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete my account' }))
+
+    expect(await screen.findByText('Account deleted')).toBeTruthy()
+    expect(accountService.deleteAccount).toHaveBeenCalledOnce()
+    expect(authService.signOut).toHaveBeenCalledOnce()
+    // Back to the sign-in screen, with no "Continue as Priya" and no planner left here.
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Continue as/ })).toBeNull()
+    expect(storedPlanner('acc-priya')).toBeNull()
+    expect(window.localStorage.getItem(LAST_ACCOUNT_KEY)).toBeNull()
+    // Sync stopped first: the online planner isn't brought back.
+    await new Promise((resolve) => setTimeout(resolve, 1800))
+    expect(onlinePlanner()).toBeNull()
+  })
+
+  it('keeps everything, says why, and goes on syncing when it can’t be deleted', async () => {
+    signedInAs(PRIYA)
+    givePlanner()
+    accountService.deleteAccount.mockRejectedValue(
+      new Error('We couldn’t delete your account: deleting accounts isn’t switched on yet. Please ask through Send feedback.'),
+    )
+    renderApp('/settings')
+    await screen.findByText('Synced just now')
+
+    fireEvent.click(within(accountCard()).getByRole('button', { name: 'Delete account…' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete your account?' })).getByRole('button', { name: 'Delete my account' }))
+
+    expect(await screen.findByText('Your account wasn’t deleted')).toBeTruthy()
+    expect(screen.getByText(/deleting accounts isn’t switched on yet/)).toBeTruthy()
+    expect(within(accountCard()).getByText('priya@example.com')).toBeTruthy()
+    expect(authService.signOut).not.toHaveBeenCalled()
+    expect(storedPlanner('acc-priya')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    await waitFor(() => expect(onlinePlanner().profile.theme).toBe('dark'), { timeout: 4000 })
   })
 })
 

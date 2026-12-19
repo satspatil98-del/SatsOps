@@ -17,6 +17,7 @@ import {
   Smartphone,
   Sun,
   UserRound,
+  UserX,
 } from 'lucide-react'
 import { useLocation } from 'react-router'
 import { FeedbackDialog } from '../../components/feedback/FeedbackDialog.jsx'
@@ -24,6 +25,7 @@ import { PageHeader } from '../../components/layout/PageHeader.jsx'
 import { Avatar } from '../../components/ui/Avatar.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Card, CardHeader } from '../../components/ui/Card.jsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.jsx'
 import { SelectInput } from '../../components/ui/FormControls.jsx'
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx'
 import { useInstallApp } from '../../hooks/useInstallApp.js'
@@ -84,9 +86,10 @@ function ConfirmActionRow({ label, description, warning, buttonLabel, confirmLab
 
 /** Who is signed in, Sign out, and Send feedback (only when accounts are on). */
 function AccountCard() {
-  const { status, account, signOut } = useAccount()
+  const { status, account, signOut, deleteAccount } = useAccount()
   const { pathname } = useLocation()
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   if (status !== 'signed-in') return null
 
@@ -111,8 +114,21 @@ function AccountCard() {
             Send feedback
           </Button>
         </SettingRow>
+        <SettingRow label="Delete my account" description="Remove your account, planner and feedback from SatsOps for good.">
+          <Button size="sm" icon={UserX} onClick={() => setIsDeleting(true)}>
+            Delete account…
+          </Button>
+        </SettingRow>
       </div>
       <FeedbackDialog isOpen={isFeedbackOpen} onClose={() => setIsFeedbackOpen(false)} page={pathname} />
+      <ConfirmDialog
+        isOpen={isDeleting}
+        onClose={() => setIsDeleting(false)}
+        title="Delete your account?"
+        message={`This permanently deletes the SatsOps account for ${account.email}: your profile, your planner (classes, exams, tasks, habits, XP and shopping list) and any feedback you sent, on every device. It can’t be undone. Signing in with Google again later starts a new, empty account.`}
+        confirmLabel="Delete my account"
+        onConfirm={deleteAccount}
+      />
     </Card>
   )
 }

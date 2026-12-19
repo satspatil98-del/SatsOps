@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { LogOut, UserCheck } from 'lucide-react'
+import { LogOut, UserCheck, UserX } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
 import { getFirstName, getReturningStart } from '../lib/account.js'
 import {
+  deleteAccount as deleteAccountRecord,
   fetchAccountProfile,
   recordVisit,
   saveAccountProfile,
@@ -10,7 +11,7 @@ import {
 } from '../services/accountService.js'
 import { createAccountData, hasAccountData, hasLocalUserData } from '../services/appDataService.js'
 import { isAccountsEnabled, restoreSession, signInWithGoogle, signOut as signOutSession, watchAccount } from '../services/authService.js'
-import { readAccountDb, readLastAccount, selectStorageAccount, writeLastAccount } from '../services/storage.js'
+import { forgetAccount, readAccountDb, readLastAccount, selectStorageAccount, writeLastAccount } from '../services/storage.js'
 import {
   flushSync,
   getSyncStatus,
@@ -138,6 +139,35 @@ export function AccountProvider({ children }) {
   }, [notify])
 
   /**
+   * Delete the account for good (Settings): its login, profile, planner and
+   * feedback in Supabase, then its planner on this device. Syncing stops first
+   * so nothing is sent back; if the deletion fails it starts again. Resolves
+   * true when deleted; on failure it says why in a toast and resolves false.
+   */
+  const deleteAccount = useCallback(async () => {
+    const account = accountRef.current
+    stopSync()
+    try {
+      await deleteAccountRecord()
+    } catch (error) {
+      startSync(account.id)
+      notify({ title: 'Your account wasn’t deleted', description: error.message, tone: 'danger' })
+      return false
+    }
+    await signOutSession().catch(() => {}) // the login no longer exists; this only clears this device
+    selectStorageAccount(null)
+    forgetAccount(account.id, account.email)
+    setLastAccount(readLastAccount())
+    setSession({ status: 'signed-out', account: null, error: null })
+    notify({
+      title: 'Account deleted',
+      description: 'Your account, planner and feedback have been removed from SatsOps.',
+      icon: UserX,
+    })
+    return true
+  }, [notify])
+
+  /**
    * Select this account's planner on this device and start syncing it with the
    * account's online copy. On a device with no planner yet, the online copy is
    * brought here; failing that, an account with a saved profile (set up
@@ -208,12 +238,13 @@ export function AccountProvider({ children }) {
       syncStatus,
       signIn,
       signOut,
+      deleteAccount,
       openWorkspace,
       createPlanner,
       sendFeedback,
       syncNow,
     }),
-    [session, lastAccount, isRedirecting, syncStatus, signIn, signOut, openWorkspace, createPlanner, sendFeedback, syncNow],
+    [session, lastAccount, isRedirecting, syncStatus, signIn, signOut, deleteAccount, openWorkspace, createPlanner, sendFeedback, syncNow],
   )
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>

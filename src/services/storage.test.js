@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createEmptyData } from '../data/seed.js'
 import {
+  forgetAccount,
   insertItem,
   LAST_ACCOUNT_KEY,
   patchItem,
@@ -8,6 +9,7 @@ import {
   readLastAccount,
   removeWhere,
   selectStorageAccount,
+  storageKeyFor,
   watchDbWrites,
   writeAccountDb,
   writeDb,
@@ -32,6 +34,24 @@ describe('last account on this device', () => {
     expect(readLastAccount()).toBeNull()
     window.localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({ email: 'priya@example.com', name: 42 }))
     expect(readLastAccount()).toEqual({ email: 'priya@example.com', name: '' })
+  })
+})
+
+describe('forgetting a deleted account', () => {
+  it('removes its planner and its “Continue as” here, and nothing else', () => {
+    writeAccountDb('acc-priya', createEmptyData())
+    writeAccountDb('acc-ravi', createEmptyData())
+    writeLastAccount({ email: 'priya@example.com', name: 'Priya Sharma' })
+    forgetAccount('acc-priya', 'priya@example.com')
+    expect(window.localStorage.getItem(storageKeyFor('acc-priya'))).toBeNull()
+    expect(window.localStorage.getItem(storageKeyFor('acc-ravi'))).not.toBeNull()
+    expect(readLastAccount()).toBeNull()
+  })
+
+  it('keeps “Continue as” for someone else who signed in here later', () => {
+    writeLastAccount({ email: 'ravi@example.com', name: 'Ravi' })
+    forgetAccount('acc-priya', 'priya@example.com')
+    expect(readLastAccount()).toEqual({ email: 'ravi@example.com', name: 'Ravi' })
   })
 })
 

@@ -38,6 +38,21 @@ export async function recordVisit(accountId) {
   if (error) fail('record your visit', error)
 }
 
+/**
+ * Delete the signed-in account for good: the login, and with it the profile,
+ * planner and feedback (`delete_my_account` in supabase/schema.sql).
+ */
+export async function deleteAccount() {
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc('delete_my_account')
+  if (error?.code === 'PGRST202') {
+    throw new Error('We couldn’t delete your account: deleting accounts isn’t switched on yet. Please ask through Send feedback.', {
+      cause: error,
+    })
+  }
+  if (error) fail('delete your account', error)
+}
+
 /** Store one piece of feedback. */
 export async function sendFeedback(values, context) {
   const supabase = await getSupabase()
