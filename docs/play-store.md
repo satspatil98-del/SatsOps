@@ -98,20 +98,22 @@ npx @bubblewrap/cli@1.28.1 build
 How version 1.0.0 was built: the same Bubblewrap template, generated from `twa-manifest.json` with the icons taken from
 a local copy of the built site, then `./gradlew bundleRelease assembleRelease` on JDK 17, the bundle signed with
 `jarsigner` and the APK aligned with `zipalign` and signed with `apksigner`. `aapt2 dump badging` confirms package
-`com.satsops.app`, version code 1 and target SDK 36.
+`com.satsops.app`, version code 1 and target SDK 36. It was built again on 19 December with the new logo (same version code, as
+nothing had been uploaded yet); give `apksigner` the password file once (`--ks-pass` only), as it reads a file named
+twice line by line.
 
 ## Store listing
 
 **App name** (max 30): `SatsOps`
 
-**Short description** (max 80, this one is 77):
+**Short description** (max 80, this one is 79):
 
-> Plan classes, exams, tasks and habits in one calm planner. Earn XP as you go.
+> Plan classes, exams, tasks, shopping and spending in one calm planner. Earn XP.
 
 **Full description** (max 4,000):
 
-> SatsOps is a calm planner for students and busy people. Your classes, exams, tasks, events and habits live in one
-> place, with the free time in between easy to see.
+> SatsOps is a calm planner for students and busy people. Your classes, exams, tasks, events, shopping and spending
+> live in one place, with the free time in between easy to see.
 >
 > YOUR DAY AT A GLANCE
 > • The home screen shows what is on now, what is next and what is still to do today.
@@ -128,9 +130,8 @@ a local copy of the built site, then `./gradlew bundleRelease assembleRelease` o
 > • Repeating tasks for every day, every week or every month.
 > • Overdue work is easy to spot and easy to clear.
 >
-> HABITS, XP AND LEVELS
-> • Build habits with daily streaks.
-> • Earn XP for every task and habit you complete, level up and collect badges.
+> XP AND LEVELS
+> • Earn XP for every task you complete and watch your level grow, starting from level 1.
 >
 > CART COMPASS
 > • A shopping list sorted by priority that shows what everything will cost, so the things that matter are bought
@@ -199,7 +200,7 @@ made by a script that opens a local copy of the built site at 360 × 640 and 3×
 | Personal info → Email address | Yes | Required | Account management |
 | Personal info → User IDs | Yes | Required | Account management |
 | Personal info → Other info (setup answers: occupation, course or role, day start and end, time zone; Google profile photo link) | Yes | Required | App functionality, Personalization |
-| App activity → Other user-generated content (the planner: classes, exams, tasks, events, habits, goals, XP, shopping list) | Yes | Required | App functionality |
+| App activity → Other user-generated content (the planner: classes, exams, tasks, events, XP, shopping list) | Yes | Required | App functionality |
 | Financial info → Purchase history (Burn Rate: what the user notes they spent, the amount, the day and a note) | Yes | Optional | App functionality |
 | App activity → App interactions (time of the last visit) | Yes | Required | Analytics |
 | App activity → Other user-generated content (feedback: rating, comment, page, device type, app version) | Yes | Optional | App functionality, Analytics |
