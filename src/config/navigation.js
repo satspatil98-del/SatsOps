@@ -5,6 +5,7 @@ import {
   ListChecks,
   Repeat,
   Settings,
+  ShoppingCart,
   Target,
   Trophy,
 } from 'lucide-react'
@@ -69,6 +70,14 @@ export const NAV_ITEMS = Object.freeze([
       'Upload from PDF, Excel or an image (Phase 7)',
       'Review-and-confirm step before anything is saved',
     ],
+  },
+  {
+    key: 'shopping',
+    label: 'Cart Compass',
+    path: '/shopping',
+    icon: ShoppingCart,
+    section: 'plan',
+    isAvailable: true,
   },
   {
     key: 'habits',

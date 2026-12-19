@@ -6,6 +6,7 @@ import { MobileDrawer } from './MobileDrawer.jsx'
 import { MobileTopBar } from './MobileTopBar.jsx'
 import { Sidebar } from './Sidebar.jsx'
 import { SkyBackdrop } from './SkyBackdrop.jsx'
+import { SyncUpdateNotice } from './SyncUpdateNotice.jsx'
 
 /**
  * Responsive application frame:
@@ -43,6 +44,7 @@ export function AppShell() {
 
       <div className="relative md:pl-[72px] lg:pl-[248px]">
         <main id="main-content" className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+          <SyncUpdateNotice />
           <Outlet />
         </main>
       </div>

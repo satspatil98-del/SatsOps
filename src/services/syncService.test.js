@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEmptyData, SCHEMA_VERSION } from '../data/seed.js'
 import * as cloud from './cloudPlannerService.js'
 import { clearAllData, watchPlannerChanges } from './appDataService.js'
+import { updateProfile } from './profileService.js'
+import { createShoppingItem, deleteShoppingItem, setShoppingItemBought, updateShoppingItem } from './shoppingService.js'
 import { insertItem, readAccountDb, removeWhere, selectStorageAccount, writeAccountDb } from './storage.js'
 import { flushSync, getSyncStatus, startSync, stopSync, syncNow } from './syncService.js'
 
@@ -276,5 +278,122 @@ describe('when sync can’t run', () => {
     expect(onlineTitles()).toEqual(['Priya’s task'])
     expect(rows.get('acc-other').data.tasks.map((task) => task.title)).toEqual(['Other person’s task'])
     expect(cloud.createCloudPlanner.mock.calls.map(([id]) => id)).toEqual(['acc-other', ACCOUNT])
+  })
+})
+
+describe('Cart Compass on every device (same account)', () => {
+  const KEY = `satsops:v1:${ACCOUNT}`
+  const deviceCopies = new Map()
+  let device = null
+
+  /** Open the app on another device: its own copy of the planner, the same account online. */
+  function openOn(name) {
+    stopSync()
+    if (device) deviceCopies.set(device, window.localStorage.getItem(KEY))
+    const saved = deviceCopies.get(name)
+    if (saved) window.localStorage.setItem(KEY, saved)
+    else window.localStorage.removeItem(KEY)
+    device = name
+    return startSync(ACCOUNT)
+  }
+
+  const shopping = () => readAccountDb(ACCOUNT).shoppingItems
+  const names = (items) => items.map((item) => item.title).sort()
+  const SHOES = { title: 'Formal shoes', price: 3499, quantity: 1, priority: 'high', needBy: '2026-12-16', note: 'Black, size 9' }
+  const CHARGER = { title: 'Laptop charger', price: 2199, quantity: 1, priority: 'high', needBy: null, note: '' }
+
+  beforeEach(async () => {
+    deviceCopies.clear()
+    device = null
+    await openOn('laptop')
+  })
+
+  it('an item added on the laptop shows on the phone exactly as entered', async () => {
+    onThisDevice(plannerWith())
+    await syncNow()
+    const shoes = await createShoppingItem(SHOES)
+    await syncNow()
+
+    expect((await openOn('phone')).state).toBe('synced')
+    expect(shopping()).toEqual([shoes])
+  })
+
+  it('ticking an item bought on the phone shows it as bought, with its date, on the laptop', async () => {
+    onThisDevice(plannerWith())
+    const shoes = await createShoppingItem(SHOES)
+    await syncNow()
+
+    await openOn('phone')
+    await setShoppingItemBought(shoes.id, '2026-12-11')
+    await syncNow()
+
+    await openOn('laptop')
+    expect(shopping()).toMatchObject([{ id: shoes.id, boughtOn: '2026-12-11' }])
+  })
+
+  it('an item deleted on one device is removed on the other and doesn’t come back', async () => {
+    onThisDevice(plannerWith())
+    const shoes = await createShoppingItem(SHOES)
+    await createShoppingItem(CHARGER)
+    await syncNow()
+    await openOn('phone') // the phone now has both
+
+    await openOn('laptop')
+    await deleteShoppingItem(shoes.id)
+    await syncNow()
+
+    expect(names((await openOn('phone'), shopping()))).toEqual(['Laptop charger'])
+    expect(names(online.row.data.shoppingItems)).toEqual(['Laptop charger'])
+  })
+
+  it('combines items added and edited on both devices while they were apart', async () => {
+    onThisDevice(plannerWith())
+    const shoes = await createShoppingItem(SHOES)
+    await syncNow()
+    await openOn('phone')
+    stopSync() // the phone goes offline …
+    await updateShoppingItem(shoes.id, { price: 2999 })
+    await createShoppingItem({ ...CHARGER, title: 'Desk plant', priority: 'low', price: 349 })
+
+    await openOn('laptop') // … while the laptop adds something too
+    await createShoppingItem(CHARGER)
+    await syncNow()
+
+    await openOn('phone') // back online
+    expect(names(shopping())).toEqual(['Desk plant', 'Formal shoes', 'Laptop charger'])
+    expect(shopping().find((item) => item.id === shoes.id).price).toBe(2999)
+
+    await openOn('laptop')
+    expect(names(shopping())).toEqual(['Desk plant', 'Formal shoes', 'Laptop charger'])
+    expect(shopping().find((item) => item.id === shoes.id).price).toBe(2999)
+  })
+
+  it('the currency chosen on one device is used on the others', async () => {
+    onThisDevice(plannerWith())
+    await syncNow()
+    await openOn('phone')
+
+    await openOn('laptop')
+    await updateProfile({ currency: 'USD' })
+    await syncNow()
+
+    await openOn('phone')
+    expect(readAccountDb(ACCOUNT).profile.currency).toBe('USD')
+  })
+
+  it('a planner saved before Cart Compass existed still gets the account’s items', async () => {
+    onThisDevice(plannerWith())
+    await createShoppingItem(SHOES)
+    await syncNow()
+
+    const older = plannerWith(newTask('Essay'))
+    delete older.shoppingItems
+    deviceCopies.set('old phone', JSON.stringify(older))
+    await openOn('old phone')
+
+    expect(names(shopping())).toEqual(['Formal shoes'])
+    expect(deviceTitles()).toEqual(['Essay'])
+    expect(names(online.row.data.shoppingItems)).toEqual(['Formal shoes'])
+    expect(onlineTitles()).toEqual(['Essay'])
   })
 })

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   CircleUserRound,
+  Coins,
   Database,
   Eraser,
   LogOut,
@@ -20,10 +21,12 @@ import { PageHeader } from '../../components/layout/PageHeader.jsx'
 import { Avatar } from '../../components/ui/Avatar.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Card, CardHeader } from '../../components/ui/Card.jsx'
+import { SelectInput } from '../../components/ui/FormControls.jsx'
 import { SegmentedControl } from '../../components/ui/SegmentedControl.jsx'
 import { useNow } from '../../hooks/useNow.js'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
 import { OCCUPATION_LABELS } from '../../lib/account.js'
+import { CURRENCIES, getCurrency } from '../../lib/money.js'
 import { formatTime } from '../../lib/dates.js'
 import { describeSyncStatus } from '../../lib/syncStatus.js'
 import { useAccount, useAppActions, useProfile } from '../../state/hooks.js'
@@ -140,7 +143,7 @@ function SyncRow() {
 export function SettingsPage() {
   usePageTitle('Settings')
   const profile = useProfile()
-  const { setTheme, resetSampleData, startFresh } = useAppActions()
+  const { setTheme, setCurrency, resetSampleData, startFresh } = useAppActions()
   const isSignedIn = useAccount().status === 'signed-in'
 
   const profileRows = [
@@ -152,7 +155,7 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Settings" description="Appearance, profile and your data." />
+      <PageHeader title="Settings" description="Appearance, currency, profile and your data." />
 
       <AccountCard />
 
@@ -161,6 +164,22 @@ export function SettingsPage() {
         <div className="divide-y divide-line border-t border-line">
           <SettingRow label="Theme" description="System follows your device’s light or dark setting.">
             <SegmentedControl label="Theme" options={THEME_OPTIONS} value={profile.theme} onChange={setTheme} />
+          </SettingRow>
+        </div>
+      </Card>
+
+      <Card aria-labelledby="money-title">
+        <CardHeader icon={Coins} title="Money" titleId="money-title" />
+        <div className="divide-y divide-line border-t border-line">
+          <SettingRow label="Currency" description="Used for prices and totals in Cart Compass.">
+            <SelectInput
+              id="currency"
+              aria-label="Currency"
+              value={getCurrency(profile)}
+              onChange={(event) => setCurrency(event.target.value)}
+              options={CURRENCIES.map(({ code, label }) => ({ value: code, label }))}
+              className="sm:w-56"
+            />
           </SettingRow>
         </div>
       </Card>

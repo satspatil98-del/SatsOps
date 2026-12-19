@@ -10,6 +10,7 @@ export const initialAppState = {
   goals: [],
   xpEvents: [],
   userAchievements: [],
+  shoppingItems: [],
 }
 
 /** Insert or replace items by id. */

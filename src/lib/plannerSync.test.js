@@ -242,6 +242,22 @@ describe('mergePlanners', () => {
     expect(isSamePlanner(mergePlanners(phoneNow, cloud, { now: NOW }), cloud)).toBe(true)
   })
 
+  it('carries a list an older copy of the app doesn’t know, so new lists need no schema version', () => {
+    const item = (id, title, minute) => ({ id, title, createdAt: T(0), updatedAt: T(minute) })
+    // The phone runs the version before Cart Compass: its planner has no shopping list.
+    const phone = planner({ tasks: [task('a', 'Essay', 1)] })
+    const cloud = planner({ shoppingItems: [item('s1', 'Shoes', 2), item('s2', 'Charger', 2)] })
+    const phoneNow = mergePlanners(phone, cloud, { now: NOW })
+    expect(phoneNow.shoppingItems.map((entry) => entry.title)).toEqual(['Shoes', 'Charger'])
+
+    // A change made on that phone keeps the list as it is …
+    const edited = recordChanges(phoneNow, { ...structuredClone(phoneNow), tasks: [task('a', 'Essay v2', 1)] }, NOW)
+    expect(edited.shoppingItems).toEqual(phoneNow.shoppingItems)
+    // … and a deletion made on the laptop still reaches it.
+    const laptop = recordChanges(cloud, { ...structuredClone(cloud), shoppingItems: [cloud.shoppingItems[1]] }, NOW)
+    expect(mergePlanners(edited, laptop, { now: NOW }).shoppingItems.map((entry) => entry.title)).toEqual(['Charger'])
+  })
+
   it('forgets very old deletions', () => {
     const old = new Date(NOW.getTime() - (DELETION_MEMORY_DAYS + 5) * 86_400_000).toISOString()
     const merged = mergePlanners(planner({ deletions: { 'tasks:z': old } }), planner(), { now: NOW })

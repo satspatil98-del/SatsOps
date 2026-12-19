@@ -46,6 +46,7 @@ export function createSeedData(now = new Date()) {
     dayStart: '07:00',
     dayEnd: '23:00',
     theme: 'light',
+    currency: 'INR',
   }
 
   // ------------------------------------------------- fixed weekly timetable
@@ -361,6 +362,20 @@ export function createSeedData(now = new Date()) {
     }),
   ]
 
+  // ------------------------------------------------- Cart Compass (shopping)
+  const shoppingItem = (fields) => ({ ...base(addDays(today, -6)), quantity: 1, needBy: null, note: '', boughtOn: null, ...fields })
+
+  const shoppingItems = [
+    shoppingItem({ title: 'Formal shoes for placement interviews', price: 3499, priority: 'high', needBy: addDays(today, 5) }),
+    shoppingItem({ title: 'Laptop charger (65 W)', price: 2199, priority: 'high', note: 'The old one only works at an angle.' }),
+    shoppingItem({ title: 'Winter jacket', price: 2999, priority: 'medium' }),
+    shoppingItem({ title: 'Noise-cancelling earphones', price: 1899, priority: 'medium' }),
+    shoppingItem({ title: 'Desk plant', price: 349, quantity: 2, priority: 'low' }),
+    shoppingItem({ title: 'Board game for the hostel', price: 1299, priority: 'low' }),
+    shoppingItem({ title: 'A4 printer paper', price: 320, priority: 'high', boughtOn: addDays(today, -2) }),
+    shoppingItem({ title: 'Highlighters (pack of 5)', price: 150, quantity: 2, priority: 'medium', boughtOn: addDays(today, -12) }),
+  ]
+
   // ----------------------------------------------------------- achievements
   const unlocked = (achievementKey, daysAgo) => ({
     id: newId(),
@@ -387,6 +402,7 @@ export function createSeedData(now = new Date()) {
     goals,
     xpEvents,
     userAchievements,
+    shoppingItems,
     deletions: {},
     resetAt: null,
   }
@@ -394,7 +410,7 @@ export function createSeedData(now = new Date()) {
 
 /**
  * An empty planner for someone starting fresh: a profile and nothing else
- * (no classes, tasks, habits, goals or XP).
+ * (no classes, tasks, habits, goals, XP or shopping).
  */
 export function createEmptyData(now = new Date()) {
   const nowIso = now.toISOString()
@@ -412,6 +428,7 @@ export function createEmptyData(now = new Date()) {
       dayStart: '07:00',
       dayEnd: '23:00',
       theme: 'light',
+      currency: 'INR',
     },
     fixedEvents: [],
     tasks: [],
@@ -421,6 +438,7 @@ export function createEmptyData(now = new Date()) {
     goals: [],
     xpEvents: [],
     userAchievements: [],
+    shoppingItems: [],
     deletions: {},
     resetAt: null,
   }

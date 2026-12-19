@@ -2,6 +2,7 @@ import { useContext, useMemo } from 'react'
 import { useNow } from '../hooks/useNow.js'
 import { toDateKey } from '../lib/dates.js'
 import { getLevelProgress, sumXp } from '../lib/gamification.js'
+import { getCurrency } from '../lib/money.js'
 import { AccountContext } from './accountContext.js'
 import { AppActionsContext, AppStateContext } from './appDataContext.js'
 
@@ -11,7 +12,7 @@ export function useAppState() {
   return state
 }
 
-/** All user actions: tasks, habits, timetable, events, photo import, settings. See AppDataProvider. */
+/** All user actions: tasks, habits, timetable, events, photo import, Cart Compass, settings. See AppDataProvider. */
 export function useAppActions() {
   const actions = useContext(AppActionsContext)
   if (!actions) throw new Error('useAppActions must be used inside <AppDataProvider>.')
@@ -33,6 +34,10 @@ export const useFixedEvents = () => useAppState().fixedEvents
 export const useEvents = () => useAppState().events
 export const useScheduleBlocks = () => useAppState().scheduleBlocks
 export const useUserAchievements = () => useAppState().userAchievements
+export const useShoppingItems = () => useAppState().shoppingItems
+
+/** The currency amounts are shown in: the profile's choice, rupees by default. */
+export const useCurrency = () => getCurrency(useAppState().profile)
 
 /** XP ledger plus derived totals: { events, totalXp, level, rank, xpIntoLevel, xpForNextLevel, xpRemaining, progress } */
 export function useXp() {

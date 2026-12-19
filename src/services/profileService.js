@@ -1,6 +1,6 @@
 import { updateDb, writeThemeHint } from './storage.js'
 
-const EDITABLE_FIELDS = ['name', 'theme', 'dayStart', 'dayEnd']
+const EDITABLE_FIELDS = ['name', 'theme', 'dayStart', 'dayEnd', 'currency']
 
 /** Update allowed profile fields. Resolves with the updated profile. */
 export async function updateProfile(patch) {

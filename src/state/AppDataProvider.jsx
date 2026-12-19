@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
-import { CalendarPlus, CircleCheck, Crown, Eraser, FileText, Flame, RotateCcw, ScanText, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { CalendarPlus, CircleCheck, Coins, Crown, Eraser, FileText, Flame, RotateCcw, ScanText, ShoppingBag, ShoppingCart, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
 import { buildRevisionDates } from '../lib/capture.js'
 import { addDays, diffInDays, formatTime } from '../lib/dates.js'
@@ -11,10 +11,17 @@ import {
   sumXp,
   xpForTask,
 } from '../lib/gamification.js'
+import { CURRENCIES } from '../lib/money.js'
 import { getCurrentStreak } from '../lib/streaks.js'
 import { isTaskDone } from '../lib/tasks.js'
 import { clearAllData, loadAppData, resetToSampleData, watchPlannerChanges } from '../services/appDataService.js'
 import { setHabitCheckIn } from '../services/habitsService.js'
+import {
+  createShoppingItem,
+  deleteShoppingItem,
+  setShoppingItemBought,
+  updateShoppingItem as updateShoppingItemRecord,
+} from '../services/shoppingService.js'
 import { updateProfile } from '../services/profileService.js'
 import { createTask, deleteTask as deleteTaskRecord, setTaskCompleted, updateTask as updateTaskRecord } from '../services/tasksService.js'
 import {
@@ -434,6 +441,60 @@ export function AppDataProvider({ children }) {
     [notify, runExclusive],
   )
 
+  // ----------------------------------------------------------- Cart Compass
+
+  const addShoppingItem = useCallback(
+    (values) =>
+      runExclusive('shopping:create', async () => {
+        const item = await createShoppingItem(values)
+        upserted('shoppingItems', item)
+        notify({ title: 'Added to Cart Compass', description: item.title, tone: 'success', icon: ShoppingCart })
+        return item
+      }),
+    [notify, runExclusive],
+  )
+
+  const editShoppingItem = useCallback(
+    (itemId, values) =>
+      runExclusive(`shopping:${itemId}`, async () => {
+        const item = await updateShoppingItemRecord(itemId, values)
+        upserted('shoppingItems', item)
+        notify({ title: 'Item updated', description: item.title, tone: 'success', icon: ShoppingCart })
+        return item
+      }),
+    [notify, runExclusive],
+  )
+
+  /** Tick an item as bought today, or put it back on the list. */
+  const toggleShoppingBought = useCallback(
+    (itemId, today) =>
+      runExclusive(`shopping:${itemId}`, async () => {
+        const current = stateRef.current.shoppingItems.find((entry) => entry.id === itemId)
+        if (!current) return undefined
+        const item = await setShoppingItemBought(itemId, current.boughtOn ? null : today)
+        upserted('shoppingItems', item)
+        notify(
+          item.boughtOn
+            ? { title: 'Bought', description: `${item.title}. It stays in Shopped with today’s date.`, tone: 'success', icon: ShoppingBag }
+            : { title: 'Back on your list', description: item.title, icon: Undo2 },
+        )
+        return item
+      }),
+    [notify, runExclusive],
+  )
+
+  const removeShoppingItem = useCallback(
+    (itemId) =>
+      runExclusive(`shopping:${itemId}`, async () => {
+        const item = stateRef.current.shoppingItems.find((entry) => entry.id === itemId)
+        await deleteShoppingItem(itemId)
+        removed('shoppingItems', itemId)
+        notify({ title: 'Item deleted', description: item?.title, icon: Trash2 })
+        return true
+      }),
+    [notify, runExclusive],
+  )
+
   // --------------------------------------------------------------- settings
 
   const setTheme = useCallback(
@@ -443,6 +504,17 @@ export function AppDataProvider({ children }) {
         await updateProfile({ theme })
       }),
     [runExclusive],
+  )
+
+  const setCurrency = useCallback(
+    (currency) =>
+      runExclusive('profile:currency', async () => {
+        if (!CURRENCIES.some((option) => option.code === currency)) return
+        dispatch({ type: 'profile/updated', profile: { currency } })
+        await updateProfile({ currency })
+        notify({ title: 'Currency changed', description: CURRENCIES.find((option) => option.code === currency).label, icon: Coins })
+      }),
+    [notify, runExclusive],
   )
 
   const resetSampleData = useCallback(
@@ -479,7 +551,12 @@ export function AppDataProvider({ children }) {
       editEvent,
       removeEvent,
       importReviewedItems,
+      addShoppingItem,
+      editShoppingItem,
+      toggleShoppingBought,
+      removeShoppingItem,
       setTheme,
+      setCurrency,
       resetSampleData,
       startFresh,
     }),
@@ -496,7 +573,12 @@ export function AppDataProvider({ children }) {
       editEvent,
       removeEvent,
       importReviewedItems,
+      addShoppingItem,
+      editShoppingItem,
+      toggleShoppingBought,
+      removeShoppingItem,
       setTheme,
+      setCurrency,
       resetSampleData,
       startFresh,
     ],

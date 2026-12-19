@@ -39,7 +39,22 @@ const MIGRATIONS = {
   3: (db) => ({ ...db, deletions: db.deletions ?? {}, resetAt: db.resetAt ?? null, schemaVersion: 4 }),
 }
 
-/** Bring stored data up to the current schema, or null if it can't be upgraded. */
+/**
+ * Lists added since the last schema version: Cart Compass (`shoppingItems`).
+ * A new list, like a new optional field (`profile.currency`), needs no new
+ * version: an older copy of the app carries lists and fields it doesn't know
+ * through sync untouched (lib/plannerSync.js), so it keeps syncing. Bump the
+ * version only for changes an older copy would misread (renames, new shapes).
+ */
+const ADDED_LISTS = ['shoppingItems']
+
+/** `db` with an empty list for each added list it doesn't have yet (the same object if none is missing). */
+function withAddedLists(db) {
+  const missing = ADDED_LISTS.filter((key) => !Array.isArray(db[key]))
+  return missing.length ? { ...db, ...Object.fromEntries(missing.map((key) => [key, []])) } : db
+}
+
+/** Bring stored data up to the current schema (with every list), or null if it can't be upgraded. */
 export function migrate(db) {
   let current = db
   while (current.schemaVersion < SCHEMA_VERSION) {
@@ -47,7 +62,7 @@ export function migrate(db) {
     if (!step) return null
     current = step(current)
   }
-  return current.schemaVersion === SCHEMA_VERSION ? current : null
+  return current.schemaVersion === SCHEMA_VERSION ? withAddedLists(current) : null
 }
 
 /** Load all of the current user's data, migrating old data and seeding sample data on first run. */
@@ -69,19 +84,19 @@ export async function loadAppData() {
  */
 function keepProfileChoices(fresh, now) {
   const current = readDb()?.profile
-  const fields = getStorageAccount() ? [...PROFILE_DETAIL_FIELDS, 'theme'] : ['theme']
+  const fields = getStorageAccount() ? [...PROFILE_DETAIL_FIELDS, 'theme', 'currency'] : ['theme', 'currency']
   fresh.profile = { ...fresh.profile, ...pickFields(current, fields) }
   fresh.resetAt = now.toISOString()
   return writeDb(fresh)
 }
 
-/** Replace everything with fresh sample data, keeping the user's theme choice (and, signed in, their profile). */
+/** Replace everything with fresh sample data, keeping the user's theme and currency (and, signed in, their profile). */
 export async function resetToSampleData() {
   const now = new Date()
   return keepProfileChoices(createSeedData(now), now)
 }
 
-/** Clear every task, class, event, habit, goal and XP entry, keeping the profile. */
+/** Clear every task, class, event, habit, goal, XP entry and shopping item, keeping the profile. */
 export async function clearAllData() {
   const now = new Date()
   return keepProfileChoices(createEmptyData(now), now)

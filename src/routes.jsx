@@ -2,6 +2,7 @@ import { AppShell } from './components/layout/AppShell.jsx'
 import { DashboardPage } from './features/dashboard/DashboardPage.jsx'
 import { SchedulePage } from './features/schedule/SchedulePage.jsx'
 import { SettingsPage } from './features/settings/SettingsPage.jsx'
+import { ShoppingPage } from './features/shopping/ShoppingPage.jsx'
 import { NotFoundPage } from './features/shared/NotFoundPage.jsx'
 import { PlannedPage } from './features/shared/PlannedPage.jsx'
 import { RouteErrorPage } from './features/shared/RouteErrorPage.jsx'
@@ -22,6 +23,7 @@ export const routes = [
       { path: 'schedule', element: <SchedulePage /> },
       { path: 'tasks', element: <TasksPage /> },
       { path: 'timetable', element: <TimetablePage /> },
+      { path: 'shopping', element: <ShoppingPage /> },
       { path: 'habits', element: <PlannedPage navKey="habits" /> },
       { path: 'goals', element: <PlannedPage navKey="goals" /> },
       { path: 'achievements', element: <PlannedPage navKey="achievements" /> },
