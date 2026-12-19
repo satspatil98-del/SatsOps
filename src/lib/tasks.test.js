@@ -67,7 +67,20 @@ describe('validateTaskInput', () => {
       dueDate: '2026-12-14',
       estimatedMinutes: 45,
       category: 'Personal',
+      repeat: null,
     })
+  })
+
+  it('checks the repeat: a first day, at least one weekday, and a monthly date from the first day', () => {
+    const base = { title: 'Weekly report', dueDate: '2026-12-14' }
+    expect(validateTaskInput({ ...base, repeat: 'none' }).values.repeat).toBeNull()
+    expect(validateTaskInput({ ...base, repeat: 'day' }).values.repeat).toEqual({ every: 'day' })
+    expect(validateTaskInput({ ...base, repeat: 'weekday' }).values.repeat).toEqual({ every: 'weekday' })
+    expect(validateTaskInput({ ...base, repeat: 'week', repeatDays: ['4', 1, 1] }).values.repeat).toEqual({ every: 'week', daysOfWeek: [1, 4] })
+    expect(validateTaskInput({ ...base, repeat: 'week', repeatDays: [] }).errors.repeatDays).toBe('Pick at least one day.')
+    expect(validateTaskInput({ ...base, dueDate: '2026-12-31', repeat: 'month' }).values.repeat).toEqual({ every: 'month', dayOfMonth: 31 })
+    expect(validateTaskInput({ ...base, dueDate: '', repeat: 'day' }).errors.dueDate).toBe('Choose the first day it’s due.')
+    expect(validateTaskInput({ ...base, repeat: 'fortnightly' }).values.repeat).toBeNull()
   })
 
   it('treats an empty due date and estimate as none', () => {

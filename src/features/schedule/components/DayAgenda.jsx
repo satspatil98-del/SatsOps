@@ -7,6 +7,7 @@ import { EmptyState } from '../../../components/ui/EmptyState.jsx'
 import { cn } from '../../../lib/cn.js'
 import { formatDayLabel, formatDaySummary } from '../../../lib/calendar.js'
 import { getTimelineStatus } from '../../../lib/schedule.js'
+import { taskKey } from '../../../lib/tasks.js'
 import { AgendaItem } from './AgendaItem.jsx'
 import { AllDayEvents } from './AllDayEvents.jsx'
 import { DateBadge } from './DateBadge.jsx'
@@ -65,7 +66,7 @@ export function DayAgenda({ dateKey, today, nowMinutes, plan, onOpenItem, onOpen
               </h3>
               <ul>
                 {agenda.dueTasks.map((task) => (
-                  <TaskRow key={task.id} task={task} today={today} onToggle={onToggleTask} onEdit={onEditTask} />
+                  <TaskRow key={taskKey(task)} task={task} today={today} onToggle={onToggleTask} onEdit={onEditTask} />
                 ))}
               </ul>
             </section>

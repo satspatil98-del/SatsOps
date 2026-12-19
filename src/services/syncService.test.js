@@ -3,6 +3,7 @@ import { createEmptyData, SCHEMA_VERSION } from '../data/seed.js'
 import * as cloud from './cloudPlannerService.js'
 import { clearAllData, watchPlannerChanges } from './appDataService.js'
 import { updateProfile } from './profileService.js'
+import { createTask, setOccurrenceCompleted } from './tasksService.js'
 import { createShoppingItem, deleteShoppingItem, setShoppingItemBought, updateShoppingItem } from './shoppingService.js'
 import { insertItem, readAccountDb, removeWhere, selectStorageAccount, writeAccountDb } from './storage.js'
 import { flushSync, getSyncStatus, startSync, stopSync, syncNow } from './syncService.js'
@@ -281,32 +282,35 @@ describe('when sync can’t run', () => {
   })
 })
 
+/** Each device's own copy of the planner (the same account online), for switching between them. */
+const deviceCopies = new Map()
+let device = null
+
+/** Open the app on another device: its own copy of the planner, the same account online. */
+function openOn(name) {
+  const key = `satsops:v1:${ACCOUNT}`
+  stopSync()
+  if (device) deviceCopies.set(device, window.localStorage.getItem(key))
+  const saved = deviceCopies.get(name)
+  if (saved) window.localStorage.setItem(key, saved)
+  else window.localStorage.removeItem(key)
+  device = name
+  return startSync(ACCOUNT)
+}
+
+async function startOnLaptop() {
+  deviceCopies.clear()
+  device = null
+  await openOn('laptop')
+}
+
 describe('Cart Compass on every device (same account)', () => {
-  const KEY = `satsops:v1:${ACCOUNT}`
-  const deviceCopies = new Map()
-  let device = null
-
-  /** Open the app on another device: its own copy of the planner, the same account online. */
-  function openOn(name) {
-    stopSync()
-    if (device) deviceCopies.set(device, window.localStorage.getItem(KEY))
-    const saved = deviceCopies.get(name)
-    if (saved) window.localStorage.setItem(KEY, saved)
-    else window.localStorage.removeItem(KEY)
-    device = name
-    return startSync(ACCOUNT)
-  }
-
   const shopping = () => readAccountDb(ACCOUNT).shoppingItems
   const names = (items) => items.map((item) => item.title).sort()
   const SHOES = { title: 'Formal shoes', price: 3499, quantity: 1, priority: 'high', needBy: '2026-12-16', note: 'Black, size 9' }
   const CHARGER = { title: 'Laptop charger', price: 2199, quantity: 1, priority: 'high', needBy: null, note: '' }
 
-  beforeEach(async () => {
-    deviceCopies.clear()
-    device = null
-    await openOn('laptop')
-  })
+  beforeEach(startOnLaptop)
 
   it('an item added on the laptop shows on the phone exactly as entered', async () => {
     onThisDevice(plannerWith())
@@ -395,5 +399,30 @@ describe('Cart Compass on every device (same account)', () => {
     expect(deviceTitles()).toEqual(['Essay'])
     expect(names(online.row.data.shoppingItems)).toEqual(['Formal shoes'])
     expect(onlineTitles()).toEqual(['Essay'])
+  })
+})
+
+describe('repeating tasks on every device (same account)', () => {
+  beforeEach(startOnLaptop)
+
+  const WEEKLY = { ...TASK_FIELDS, title: 'Weekly report', dueDate: '2026-12-04', repeat: { every: 'week', daysOfWeek: [5] } }
+  const report = () => readAccountDb(ACCOUNT).tasks.find((task) => task.title === 'Weekly report')
+
+  it('a repeating task, and each day ticked, reach the other device', async () => {
+    onThisDevice(plannerWith())
+    const task = await createTask(WEEKLY)
+    await setOccurrenceCompleted(task.id, '2026-12-04', true)
+    await syncNow()
+
+    await openOn('phone')
+    expect(report()).toMatchObject({ repeat: { every: 'week', daysOfWeek: [5] }, dueDate: '2026-12-04', status: 'todo' })
+    expect(Object.keys(report().completions)).toEqual(['2026-12-04'])
+    await setOccurrenceCompleted(task.id, '2026-12-11', true)
+    await setOccurrenceCompleted(task.id, '2026-12-04', false)
+    await syncNow()
+
+    await openOn('laptop')
+    expect(Object.keys(report().completions)).toEqual(['2026-12-11'])
+    expect(readAccountDb(ACCOUNT).tasks).toHaveLength(1) // one task, not a copy per week
   })
 })

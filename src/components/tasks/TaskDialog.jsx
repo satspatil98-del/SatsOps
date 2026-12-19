@@ -1,9 +1,11 @@
 import { useId, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { formatDuration } from '../../lib/dates.js'
+import { formatDuration, getDayOfWeek, isDateKey, parseDateKey } from '../../lib/dates.js'
 import { netXpForSource } from '../../lib/gamification.js'
-import { ESTIMATE_OPTIONS, getCategories, validateTaskInput } from '../../lib/tasks.js'
-import { useAppActions, useTasks, useXp } from '../../state/hooks.js'
+import { formatOrdinal, isRepeating, REPEAT_OPTIONS } from '../../lib/repeat.js'
+import { ESTIMATE_OPTIONS, getCategories, isTaskDone, validateTaskInput } from '../../lib/tasks.js'
+import { useAppActions, useTasks, useToday, useXp } from '../../state/hooks.js'
+import { DayPicker } from '../timetable/DayPicker.jsx'
 import { Button } from '../ui/Button.jsx'
 import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog.jsx'
 import { Field, SelectInput, TextArea, TextInput } from '../ui/FormControls.jsx'
@@ -37,14 +39,21 @@ function TaskForm({ task, defaults, onClose }) {
   const formId = useId()
   const fieldId = (name) => `${formId}-${name}`
 
+  const today = useToday()
   const [form, setForm] = useState(() => ({
     title: task?.title ?? defaults.title ?? '',
     notes: task?.notes ?? defaults.notes ?? '',
     priority: task?.priority ?? defaults.priority ?? 3,
-    dueDate: task?.dueDate ?? defaults.dueDate ?? '',
+    // A repeating task opened from one of its days still edits the whole task, from its first day.
+    dueDate: (isRepeating(task) ? (task.startDate ?? task.dueDate) : task?.dueDate) ?? defaults.dueDate ?? '',
     estimatedMinutes: task?.estimatedMinutes ?? defaults.estimatedMinutes ?? 30,
     category: task?.category ?? defaults.category ?? 'Academics',
+    repeat: task?.repeat?.every ?? 'none',
+    repeatDays: task?.repeat?.daysOfWeek ?? [],
   }))
+  const repeats = form.repeat !== 'none'
+  // A finished one-time task stays one-time (its XP is for that one finish).
+  const canRepeat = !task || isRepeating(task) || !isTaskDone(task)
   const [errors, setErrors] = useState({})
   const [isSaving, setIsSaving] = useState(false)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
@@ -56,6 +65,17 @@ function TaskForm({ task, defaults, onClose }) {
   const heldXp = task ? netXpForSource(events, 'task', task.id) : 0
 
   const update = (name) => (event) => setForm((current) => ({ ...current, [name]: event.target.value }))
+
+  // Choosing a repeat fills in what it needs: a first day, and for weekly the first day's weekday.
+  const updateRepeat = (event) => {
+    const repeat = event.target.value
+    setForm((current) => {
+      const dueDate = repeat !== 'none' && !current.dueDate ? today : current.dueDate
+      const repeatDays = repeat === 'week' && current.repeatDays.length === 0 ? [getDayOfWeek(isDateKey(dueDate) ? dueDate : today)] : current.repeatDays
+      return { ...current, repeat, dueDate, repeatDays }
+    })
+  }
+  const dayOfMonth = isDateKey(form.dueDate) ? parseDateKey(form.dueDate).getDate() : null
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -104,10 +124,39 @@ function TaskForm({ task, defaults, onClose }) {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="Due date" htmlFor={fieldId('dueDate')} error={errors.dueDate} optional>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label={repeats ? 'First day' : 'Due date'} htmlFor={fieldId('dueDate')} error={errors.dueDate} optional={!repeats}>
             <TextInput id={fieldId('dueDate')} type="date" value={form.dueDate ?? ''} onChange={update('dueDate')} error={errors.dueDate} />
           </Field>
+          {canRepeat && (
+            <Field label="Repeats" htmlFor={fieldId('repeat')}>
+              <SelectInput id={fieldId('repeat')} value={form.repeat} onChange={updateRepeat} options={REPEAT_OPTIONS} />
+            </Field>
+          )}
+        </div>
+
+        {form.repeat === 'week' && (
+          <div>
+            <p id={fieldId('repeatDays-label')} className="mb-1.5 text-[13px] font-medium text-ink">
+              Repeats on
+            </p>
+            <DayPicker
+              value={form.repeatDays.map(Number)}
+              onChange={(repeatDays) => setForm((current) => ({ ...current, repeatDays }))}
+              labelledBy={fieldId('repeatDays-label')}
+            />
+            {errors.repeatDays && <p className="mt-1.5 text-[12.5px] text-rose-600 dark:text-rose-400">{errors.repeatDays}</p>}
+          </div>
+        )}
+
+        {repeats && (
+          <p className="-mt-1 text-[12.5px] text-ink-subtle">
+            {form.repeat === 'month' && dayOfMonth && `On the ${formatOrdinal(dayOfMonth)} of every month${dayOfMonth > 28 ? ' (the last day in shorter months)' : ''}. `}
+            If it isn’t done on its day, it stays on your list one more day, then waits for the next one.
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Time needed" htmlFor={fieldId('estimatedMinutes')} error={errors.estimatedMinutes}>
             <SelectInput
               id={fieldId('estimatedMinutes')}
@@ -140,8 +189,9 @@ function TaskForm({ task, defaults, onClose }) {
 
         {isConfirmingDelete && (
           <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-[13px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-            Delete this task permanently?
-            {heldXp > 0 && ` The ${heldXp} XP it earned will be removed.`}
+            {isRepeating(task)
+              ? 'Delete this repeating task? It won’t come back, and the XP you’ve earned from it stays.'
+              : `Delete this task permanently?${heldXp > 0 ? ` The ${heldXp} XP it earned will be removed.` : ''}`}
           </div>
         )}
       </DialogBody>

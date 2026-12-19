@@ -1,4 +1,5 @@
 import { getDayOfWeek, minutesToTime, timeToMinutes } from './dates.js'
+import { getTasksOnDate } from './repeat.js'
 import { isTaskDone } from './tasks.js'
 import { isFixedEventActiveOn } from './timetable.js'
 
@@ -25,7 +26,7 @@ export function buildDayTimeline({ fixedEvents, scheduleBlocks, tasks, events = 
     category: event.category,
   }))
 
-  const tasksById = new Map(tasks.map((task) => [task.id, task]))
+  const tasksById = new Map(getTasksOnDate(tasks, dateKey, null).map((task) => [task.id, task]))
   const taskItems = scheduleBlocks
     .filter((block) => block.date === dateKey && block.kind === 'task' && tasksById.has(block.refId))
     .map((block) => {
@@ -34,6 +35,7 @@ export function buildDayTimeline({ fixedEvents, scheduleBlocks, tasks, events = 
         id: `block-${block.id}`,
         kind: 'task',
         taskId: task.id,
+        occurrenceDate: task.occurrenceDate ?? null,
         title: task.title,
         startTime: block.startTime,
         endTime: block.endTime,

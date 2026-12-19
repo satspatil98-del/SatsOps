@@ -1,4 +1,5 @@
 import { toDateKey } from './dates.js'
+import { getTasksOnDate, getTasksWithNextOccurrence, validateRepeatInput } from './repeat.js'
 
 /** Task priority levels: 1 = most urgent. */
 export const PRIORITIES = Object.freeze({
@@ -14,6 +15,9 @@ export function isTaskDone(task) {
   return task.status === TASK_STATUS.DONE
 }
 
+/** A React key that stays unique when one repeating task appears as several occurrences. */
+export const taskKey = (task) => (task.occurrenceDate ? `${task.id}@${task.occurrenceDate}` : task.id)
+
 export function isOverdue(task, todayKey) {
   return !isTaskDone(task) && Boolean(task.dueDate) && task.dueDate < todayKey
 }
@@ -25,9 +29,10 @@ function completedOn(task) {
 /**
  * Tasks that belong on today's list: due today, overdue and still open,
  * or completed today. Open tasks first (overdue, then by priority), then done.
+ * A repeating task counts with today's occurrence (or yesterday's, carried over).
  */
 export function getTasksForToday(tasks, todayKey) {
-  const relevant = tasks.filter(
+  const relevant = getTasksOnDate(tasks, todayKey, todayKey).filter(
     (task) =>
       task.dueDate === todayKey || isOverdue(task, todayKey) || completedOn(task) === todayKey,
   )
@@ -58,9 +63,9 @@ export function getTaskStats(tasks) {
   }
 }
 
-/** Open tasks due after today, up to and including `horizonKey`, soonest first. */
+/** Open tasks due after today, up to and including `horizonKey`, soonest first. A repeating task shows its next one only. */
 export function getUpcomingTasks(tasks, todayKey, horizonKey) {
-  return tasks
+  return getTasksWithNextOccurrence(tasks, todayKey)
     .filter((task) => !isTaskDone(task) && task.dueDate > todayKey && task.dueDate <= horizonKey)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.priority - b.priority)
 }
@@ -95,6 +100,7 @@ export function validateTaskInput(input) {
   if (!Number.isFinite(values.estimatedMinutes) || values.estimatedMinutes < 0 || values.estimatedMinutes > 720) {
     errors.estimatedMinutes = 'Enter between 0 and 720 minutes.'
   }
+  validateRepeatInput(input, values, errors)
   return { values, errors, isValid: Object.keys(errors).length === 0 }
 }
 
@@ -132,6 +138,7 @@ const GROUPS = [
 function groupKeyFor(task, todayKey, tomorrowKey, weekKey) {
   if (isTaskDone(task)) return 'done'
   if (!task.dueDate) return 'someday'
+  if (task.isCarriedOver) return 'today' // a repeating task's from yesterday: still today's, not overdue
   if (task.dueDate < todayKey) return 'overdue'
   if (task.dueDate === todayKey) return 'today'
   if (task.dueDate === tomorrowKey) return 'tomorrow'

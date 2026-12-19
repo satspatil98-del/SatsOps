@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } 
 import { CalendarOff, CalendarPlus, CircleCheck, Coins, Crown, Eraser, FileText, Flame, RotateCcw, ScanText, ShoppingBag, ShoppingCart, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
 import { buildRevisionDates } from '../lib/capture.js'
-import { addDays, diffInDays, formatTime } from '../lib/dates.js'
+import { addDays, diffInDays, formatTime, toDateKey } from '../lib/dates.js'
 import {
   HABIT_CHECK_IN_XP,
   STREAK_BONUSES,
@@ -13,6 +13,7 @@ import {
 } from '../lib/gamification.js'
 import { CURRENCIES } from '../lib/money.js'
 import { getCurrentStreak } from '../lib/streaks.js'
+import { getTodaysOccurrence, isRepeating, occurrenceXpId } from '../lib/repeat.js'
 import { isTaskDone } from '../lib/tasks.js'
 import { getStopDay } from '../lib/timetable.js'
 import { clearAllData, loadAppData, resetToSampleData, watchPlannerChanges } from '../services/appDataService.js'
@@ -24,7 +25,7 @@ import {
   updateShoppingItem as updateShoppingItemRecord,
 } from '../services/shoppingService.js'
 import { updateProfile } from '../services/profileService.js'
-import { createTask, deleteTask as deleteTaskRecord, setTaskCompleted, updateTask as updateTaskRecord } from '../services/tasksService.js'
+import { createTask, deleteTask as deleteTaskRecord, setOccurrenceCompleted, setTaskCompleted, updateTask as updateTaskRecord } from '../services/tasksService.js'
 import {
   createEvent as createEventRecord,
   createFixedEvent as createFixedEventRecord,
@@ -128,11 +129,26 @@ export function AppDataProvider({ children }) {
 
   // ------------------------------------------------------------------ tasks
 
+  /** Tick or untick a task. For a repeating task, pass the occurrence's date (default: today's on the list). */
   const toggleTask = useCallback(
-    (taskId) =>
+    (taskId, occurrenceDate = null) =>
       runExclusive(`task:${taskId}`, async () => {
         const task = stateRef.current.tasks.find((item) => item.id === taskId)
         if (!task) return
+        if (isRepeating(task)) {
+          const date = occurrenceDate ?? getTodaysOccurrence(task, toDateKey())?.occurrenceDate
+          if (!date) return
+          const isCompleting = !task.completions?.[date]
+          upserted('tasks', await setOccurrenceCompleted(taskId, date, isCompleting))
+          // Each occurrence earns (and gives back) its own XP.
+          const sourceId = occurrenceXpId(taskId, date)
+          const amount = isCompleting ? xpForTask(task) : -netXpForSource(stateRef.current.xpEvents, 'task', sourceId)
+          await applyXp(
+            [{ sourceType: 'task', sourceId, amount, reason: isCompleting ? 'Task completed' : 'Task reopened' }],
+            isCompleting ? task.title : `Reopened: ${task.title}`,
+          )
+          return
+        }
         const isCompleting = !isTaskDone(task)
 
         upserted('tasks', await setTaskCompleted(taskId, isCompleting))

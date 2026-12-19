@@ -4,6 +4,7 @@
  */
 import { addDays, formatDuration, formatTime, getDayOfWeek, LOCALE, minutesToTime, parseDateKey, timeToMinutes, toDateKey } from './dates.js'
 import { buildDayTimeline, getFixedEventsForDate } from './schedule.js'
+import { getTasksOnDate } from './repeat.js'
 import { isTaskDone } from './tasks.js'
 import { FIXED_EVENT_CATEGORIES } from './timetable.js'
 
@@ -95,7 +96,8 @@ const byStartTime = (a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? '
  * - `dueTasks`: tasks due that day without a planned block (on today, also
  *   open overdue tasks), open ones first
  */
-export function getDayAgenda({ fixedEvents, events, tasks, scheduleBlocks, dateKey, today }) {
+export function getDayAgenda({ fixedEvents, events, tasks: allTasks, scheduleBlocks, dateKey, today }) {
+  const tasks = getTasksOnDate(allTasks, dateKey, today) // repeating tasks as that day's occurrence
   const timed = buildDayTimeline({ fixedEvents, scheduleBlocks, tasks, events, dateKey })
   const scheduled = new Set(timed.filter((item) => item.kind === 'task').map((item) => item.taskId))
   const isDueHere = (task) =>
@@ -114,7 +116,7 @@ export function getDayMarkers({ fixedEvents, events, tasks, dateKey }) {
     classCount: getFixedEventsForDate(fixedEvents, dateKey).length,
     examCount: dayEvents.filter((event) => event.type === 'exam').length,
     events: dayEvents,
-    dueCount: tasks.filter((task) => task.dueDate === dateKey && !isTaskDone(task)).length,
+    dueCount: getTasksOnDate(tasks, dateKey, null).filter((task) => task.dueDate === dateKey && !isTaskDone(task)).length,
   }
 }
 

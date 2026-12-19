@@ -1,6 +1,7 @@
 import { addDays, lastNDays, timeToMinutes, toDateKey } from './dates.js'
 import { xpByDay } from './gamification.js'
 import { getCurrentStreak, isScheduledOn } from './streaks.js'
+import { getTasksOnDate, getTasksWithDoneOccurrences } from './repeat.js'
 import { getTasksForToday, isTaskDone } from './tasks.js'
 import { getTimelineStatus } from './schedule.js'
 
@@ -21,7 +22,8 @@ const completedOn = (task) => (task.completedAt ? toDateKey(new Date(task.comple
  *    then by priority), then the ones done today in the order they were done.
  * @returns {{ earlier: Array<{ item, status }>, ahead: Array<{ item, task?, status, isNext }>, anytime: Array<task> }}
  */
-export function buildDayPlan({ timeline, tasks, today, nowMinutes }) {
+export function buildDayPlan({ timeline, tasks: allTasks, today, nowMinutes }) {
+  const tasks = getTasksOnDate(allTasks, today, today) // repeating tasks as today's occurrence
   const tasksById = new Map(tasks.map((task) => [task.id, task]))
   const earlier = []
   const ahead = []
@@ -112,7 +114,7 @@ export function getWeekSummary({ xpEvents, tasks, habits, today }) {
   const previousTotal = xpByDay(xpEvents, lastNDays(addDays(today, -7), 7)).reduce((sum, day) => sum + day.xp, 0)
 
   const daySet = new Set(days)
-  const tasksDone = tasks.filter((task) => isTaskDone(task) && daySet.has(completedOn(task))).length
+  const tasksDone = getTasksWithDoneOccurrences(tasks).filter((task) => isTaskDone(task) && daySet.has(completedOn(task))).length
 
   let due = 0
   let checkedIn = 0

@@ -14,7 +14,8 @@ import { usePageTitle } from '../../hooks/usePageTitle.js'
 import { cn } from '../../lib/cn.js'
 import { addDays } from '../../lib/dates.js'
 import { netXpForSource } from '../../lib/gamification.js'
-import { filterTasks, getCategories, groupTasksByDue, isTaskDone } from '../../lib/tasks.js'
+import { getTaskListItems, isRepeating } from '../../lib/repeat.js'
+import { filterTasks, getCategories, groupTasksByDue, isTaskDone, taskKey } from '../../lib/tasks.js'
 import { useAppActions, useTasks, useToday, useXp } from '../../state/hooks.js'
 import { TaskFilters } from './components/TaskFilters.jsx'
 
@@ -32,16 +33,18 @@ export function TasksPage() {
   const closeDialog = () => setDialog({ type: null, task: null })
 
   const categories = useMemo(() => getCategories(tasks), [tasks])
+  // A repeating task is listed once, at its current day, plus each time it was done.
+  const items = useMemo(() => getTaskListItems(tasks, today), [tasks, today])
   const groups = useMemo(
     () =>
-      groupTasksByDue(filterTasks(tasks, filters), {
+      groupTasksByDue(filterTasks(items, filters), {
         todayKey: today,
         tomorrowKey: addDays(today, 1),
         weekKey: addDays(today, 7),
       }),
-    [tasks, filters, today],
+    [items, filters, today],
   )
-  const openCount = tasks.filter((task) => !isTaskDone(task)).length
+  const openCount = items.filter((task) => !isTaskDone(task)).length
   const shownCount = groups.reduce((total, group) => total + group.tasks.length, 0)
   const isFiltered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS)
 
@@ -97,7 +100,7 @@ export function TasksPage() {
                 <ul className="divide-y divide-line/70">
                   {group.tasks.map((task) => (
                     <TaskRow
-                      key={task.id}
+                      key={taskKey(task)}
                       task={task}
                       today={today}
                       onToggle={toggleTask}
@@ -130,9 +133,11 @@ export function TasksPage() {
         onClose={closeDialog}
         title="Delete task?"
         message={
-          deleting
-            ? `“${deleting.title}” will be deleted permanently.${deletingXp > 0 ? ` The ${deletingXp} XP it earned will be removed.` : ''}`
-            : ''
+          !deleting
+            ? ''
+            : isRepeating(deleting)
+              ? `“${deleting.title}” repeats. Deleting it stops every future one; the XP you’ve earned from it stays.`
+              : `“${deleting.title}” will be deleted permanently.${deletingXp > 0 ? ` The ${deletingXp} XP it earned will be removed.` : ''}`
         }
         confirmLabel="Delete task"
         onConfirm={() => removeTask(deleting.id)}

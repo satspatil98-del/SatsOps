@@ -38,7 +38,7 @@ export function AgendaItem({ item, status, onOpen, onToggleTask }) {
           <span className="pt-px">
             <TaskCheckbox
               checked={item.isCompleted}
-              onChange={() => onToggleTask(item.taskId)}
+              onChange={() => onToggleTask(item.taskId, item.occurrenceDate)}
               priority={item.priority}
               label={item.isCompleted ? `Mark “${item.title}” as not done` : `Mark “${item.title}” as done`}
             />

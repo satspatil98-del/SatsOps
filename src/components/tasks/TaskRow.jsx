@@ -1,7 +1,8 @@
-import { CalendarClock, Clock, FileText, Pencil, ScanText, Trash2 } from 'lucide-react'
+import { CalendarClock, Clock, FileText, Pencil, Repeat, ScanText, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/cn.js'
 import { formatDuration, formatRelativeDay } from '../../lib/dates.js'
 import { xpForTask } from '../../lib/gamification.js'
+import { describeRepeat, isRepeating } from '../../lib/repeat.js'
 import { isOverdue, isTaskDone } from '../../lib/tasks.js'
 import { Badge } from '../ui/Badge.jsx'
 import { PriorityFlag } from './PriorityFlag.jsx'
@@ -9,11 +10,14 @@ import { TaskCheckbox } from './TaskCheckbox.jsx'
 
 /**
  * One task: checkbox, title, meta line and XP. With `onEdit`/`onDelete`, row
- * actions appear (on hover on desktop, always on touch screens).
+ * actions appear (on hover on desktop, always on touch screens). A repeating
+ * task's occurrence says how it repeats, and "From yesterday" or "Missed"
+ * instead of "Overdue".
  */
 export function TaskRow({ task, today, onToggle, onEdit, onDelete, showDueDate = false }) {
   const isDone = isTaskDone(task)
-  const overdue = isOverdue(task, today)
+  const repeats = isRepeating(task)
+  const overdue = !repeats && isOverdue(task, today)
   const xp = xpForTask(task)
 
   return (
@@ -21,7 +25,7 @@ export function TaskRow({ task, today, onToggle, onEdit, onDelete, showDueDate =
       <span className="pt-px">
         <TaskCheckbox
           checked={isDone}
-          onChange={() => onToggle(task.id)}
+          onChange={() => onToggle(task.id, task.occurrenceDate)}
           priority={task.priority}
           label={isDone ? `Mark “${task.title}” as not done` : `Mark “${task.title}” as done`}
         />
@@ -52,7 +56,13 @@ export function TaskRow({ task, today, onToggle, onEdit, onDelete, showDueDate =
               {formatDuration(task.estimatedMinutes)}
             </span>
           )}
-          {showDueDate && task.dueDate && !overdue && !isDone && (
+          {repeats && (
+            <span className="inline-flex items-center gap-1">
+              <Repeat size={12} aria-hidden="true" />
+              {describeRepeat(task.repeat)}
+            </span>
+          )}
+          {showDueDate && task.dueDate && !overdue && !isDone && !task.isCarriedOver && !task.isMissed && (
             <span className="inline-flex items-center gap-1">
               <CalendarClock size={12} aria-hidden="true" />
               {formatRelativeDay(task.dueDate, today)}
@@ -75,6 +85,12 @@ export function TaskRow({ task, today, onToggle, onEdit, onDelete, showDueDate =
               Overdue · {formatRelativeDay(task.dueDate, today)}
             </Badge>
           )}
+          {task.isCarriedOver && (
+            <Badge tone="warning" icon={CalendarClock}>
+              From yesterday
+            </Badge>
+          )}
+          {task.isMissed && <Badge>Missed</Badge>}
         </div>
       </div>
       <div className="flex shrink-0 items-start gap-1">

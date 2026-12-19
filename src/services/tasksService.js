@@ -1,6 +1,6 @@
 import { TASK_STATUS } from '../lib/tasks.js'
 import { newEntity } from './entity.js'
-import { insertItem, patchItem, removeWhere } from './storage.js'
+import { insertItem, patchItem, removeWhere, updateDb } from './storage.js'
 
 /**
  * Create a task from validated values (see validateTaskInput), plus optional
@@ -23,6 +23,19 @@ export async function setTaskCompleted(taskId, isCompleted) {
   return patchItem('tasks', taskId, {
     status: isCompleted ? TASK_STATUS.DONE : TASK_STATUS.TODO,
     completedAt: isCompleted ? new Date().toISOString() : null,
+  })
+}
+
+/** Mark one occurrence of a repeating task (its date) done or not done. Resolves with the updated task. */
+export async function setOccurrenceCompleted(taskId, dateKey, isCompleted) {
+  return updateDb((db) => {
+    const task = (db.tasks ?? []).find((item) => item.id === taskId)
+    if (!task) throw new Error(`Task ${taskId} not found.`)
+    const completions = { ...(task.completions ?? {}) }
+    if (isCompleted) completions[dateKey] = new Date().toISOString()
+    else delete completions[dateKey]
+    Object.assign(task, { completions, updatedAt: new Date().toISOString() })
+    return structuredClone(task)
   })
 }
 

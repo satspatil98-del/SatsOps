@@ -13,7 +13,7 @@ import { cn } from '../../../lib/cn.js'
 import { buildDayPlan, DAY_PLAN_PREVIEW, minutesUntil } from '../../../lib/dashboard.js'
 import { formatDuration, formatTime } from '../../../lib/dates.js'
 import { xpForTask } from '../../../lib/gamification.js'
-import { isTaskDone } from '../../../lib/tasks.js'
+import { isTaskDone, taskKey } from '../../../lib/tasks.js'
 import { useAppActions, useTasks } from '../../../state/hooks.js'
 import { useDashboardData } from '../useDashboardData.js'
 
@@ -87,7 +87,7 @@ function TimedRow({ entry, nowMinutes, onToggle, onEdit }) {
       {task && (
         <TaskCheckbox
           checked={isDone}
-          onChange={() => onToggle(task.id)}
+          onChange={() => onToggle(task.id, task.occurrenceDate)}
           priority={task.priority}
           label={isDone ? `Mark “${task.title}” as not done` : `Mark “${task.title}” as done`}
         />
@@ -208,7 +208,7 @@ export function YourDayCard({ className }) {
               <p className="px-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-ink-subtle uppercase">Any time today</p>
               <ul aria-label="Any time today">
                 {anytime.map((task) => (
-                  <TaskRow key={task.id} task={task} today={today} onToggle={toggleTask} onEdit={setEditingTask} />
+                  <TaskRow key={taskKey(task)} task={task} today={today} onToggle={toggleTask} onEdit={setEditingTask} />
                 ))}
               </ul>
             </div>
