@@ -18,6 +18,11 @@ export function parseDateKey(dateKey) {
   return new Date(year, month - 1, day)
 }
 
+/** Whether `value` is a date key for a real calendar date (not 31 February). */
+export function isDateKey(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && toDateKey(parseDateKey(value)) === value
+}
+
 /** Shift a date key by a number of days (negative goes backwards). */
 export function addDays(dateKey, days) {
   const date = parseDateKey(dateKey)

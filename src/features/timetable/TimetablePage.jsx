@@ -31,6 +31,7 @@ export function TimetablePage() {
       <EventsList events={events} today={today} onEdit={(item) => setDialog({ type: 'event', item })} />
       <WeeklyTimetable
         fixedEvents={fixedEvents}
+        today={today}
         todayWeekday={getDayOfWeek(today)}
         onEdit={(item) => setDialog({ type: 'fixed', item })}
       />

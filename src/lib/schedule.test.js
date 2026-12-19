@@ -14,6 +14,13 @@ describe('schedule helpers', () => {
     expect(getFixedEventsForDate(fixedEvents, FRIDAY).map((event) => event.id)).toEqual(['strategy'])
   })
 
+  it('shows a class saved without a first day only from the day it was added, not in earlier weeks', () => {
+    const gym = { id: 'gym', title: 'Lower body', daysOfWeek: [6], startTime: '18:00', endTime: '20:00', validFrom: null, validTo: null, createdAt: new Date(2026, 11, 7, 20).toISOString() }
+    expect(getFixedEventsForDate([gym], '2026-11-28')).toEqual([]) // a Saturday in November
+    expect(getFixedEventsForDate([gym], '2026-12-05')).toEqual([]) // the Saturday before it was added
+    expect(getFixedEventsForDate([gym], '2026-12-12').map((event) => event.id)).toEqual(['gym'])
+  })
+
   it('merges fixed events and task blocks in time order', () => {
     const tasks = [{ id: 't1', title: 'Write report', priority: 1, category: 'Work', status: 'todo' }]
     const scheduleBlocks = [

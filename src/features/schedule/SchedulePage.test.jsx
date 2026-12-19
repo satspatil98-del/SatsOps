@@ -174,6 +174,64 @@ describe('My Schedule on a phone', () => {
   })
 })
 
+describe('Weekly classes start on their first day', () => {
+  const lowerBody = (name) => within(agenda(name)).queryAllByRole('button', { name: /^Lower body/ })
+
+  async function addGym(router, firstDay) {
+    chooseAdd('Class')
+    const form = dialog('Add class or commitment')
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Lower body' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Saturday' }))
+    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: '18:00' } })
+    fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: '20:00' } })
+    if (firstDay) fireEvent.change(within(form).getByLabelText('First day'), { target: { value: firstDay } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to timetable' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add class or commitment' })).toBeNull())
+  }
+
+  it('a new class starts on the day being viewed and never shows in the weeks before', async () => {
+    const { router } = await renderSchedule('/schedule?view=day&date=2026-12-07')
+    chooseAdd('Class')
+    expect(within(dialog('Add class or commitment')).getByLabelText('First day').value).toBe('2026-12-07')
+    fireEvent.click(within(dialog('Add class or commitment')).getByRole('button', { name: 'Cancel' }))
+    await addGym(router)
+
+    await router.navigate('/schedule?view=day&date=2026-12-12')
+    expect(await screen.findByRole('region', { name: 'Saturday 12 December' })).toBeTruthy()
+    expect(lowerBody('Saturday 12 December')).toHaveLength(1)
+    await router.navigate('/schedule?view=day&date=2026-12-05')
+    expect(await screen.findByRole('region', { name: 'Saturday 5 December' })).toBeTruthy()
+    expect(lowerBody('Saturday 5 December')).toHaveLength(0)
+    await router.navigate('/schedule?view=day&date=2026-11-28')
+    expect(await screen.findByRole('region', { name: 'Saturday 28 November' })).toBeTruthy()
+    expect(lowerBody('Saturday 28 November')).toHaveLength(0)
+  })
+
+  it('the first day can be moved, and a last day ends it', async () => {
+    const { router } = await renderSchedule()
+    await addGym(router, '2026-12-19')
+
+    await router.navigate('/schedule?view=day&date=2026-12-12')
+    expect(await screen.findByRole('region', { name: 'Saturday 12 December' })).toBeTruthy()
+    expect(lowerBody('Saturday 12 December')).toHaveLength(0)
+
+    await router.navigate('/schedule?view=day&date=2026-12-19')
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Lower body/ }))[0])
+    const form = dialog('Edit class or commitment')
+    expect(within(form).getByLabelText('First day').value).toBe('2026-12-19')
+    fireEvent.change(within(form).getByLabelText(/^Last day/), { target: { value: '2026-12-26' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit class or commitment' })).toBeNull())
+
+    await router.navigate('/schedule?view=day&date=2026-12-26')
+    expect(await screen.findByRole('region', { name: 'Saturday 26 December' })).toBeTruthy()
+    expect(lowerBody('Saturday 26 December')).toHaveLength(1)
+    await router.navigate('/schedule?view=day&date=2027-01-02')
+    expect(await screen.findByRole('region', { name: 'Saturday 2 January' })).toBeTruthy()
+    expect(lowerBody('Saturday 2 January')).toHaveLength(0)
+  })
+})
+
 describe('My Schedule on a tablet or desktop', () => {
   const originalMatchMedia = window.matchMedia
   beforeEach(() => {

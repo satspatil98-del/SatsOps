@@ -48,6 +48,31 @@ describe('Fixed Timetable page', () => {
     expect(within(weeklyCard()).getByText('17 blocks a week')).toBeTruthy()
   })
 
+  it('a class starting later says when it starts, and an ended one says so', async () => {
+    await renderTimetable()
+    chooseAdd('Class')
+    const form = dialog('Add class or commitment')
+    expect(within(form).getByLabelText('First day').value).toBe('2026-12-11') // today
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Spanish' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Tuesday' }))
+    fireEvent.change(within(form).getByLabelText('First day'), { target: { value: '2027-01-05' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to timetable' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add class or commitment' })).toBeNull())
+    expect(blocks(/^Spanish, 9:00 am to 10:00 am, From 5 Jan 2027/)).toHaveLength(2)
+
+    fireEvent.click(blocks(/^Football practice/)[0])
+    const edit = dialog('Edit class or commitment')
+    expect(within(edit).getByLabelText('First day').value).toBe('2026-10-27') // the sample started 45 days ago
+    fireEvent.change(within(edit).getByLabelText(/^Last day/), { target: { value: '2026-10-01' } })
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save changes' }))
+    expect(await within(edit).findByText('The last day can’t be before the first day.')).toBeTruthy()
+    fireEvent.change(within(edit).getByLabelText(/^Last day/), { target: { value: '2026-12-01' } })
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit class or commitment' })).toBeNull())
+    expect(blocks(/^Football practice, 5:00 pm to 6:30 pm, Ended 1 Dec 2026/)).toHaveLength(2)
+    expect(within(weeklyCard()).getByText('15 blocks a week')).toBeTruthy() // +1 Spanish, −1 football
+  })
+
   it('needs at least one day and an end after the start', async () => {
     await renderTimetable()
     chooseAdd('Class')

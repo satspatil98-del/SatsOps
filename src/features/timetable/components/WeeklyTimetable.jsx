@@ -1,19 +1,30 @@
 import { CalendarClock, MapPin } from 'lucide-react'
 import { Card, CardHeader } from '../../../components/ui/Card.jsx'
 import { cn } from '../../../lib/cn.js'
-import { formatTime } from '../../../lib/dates.js'
-import { groupFixedEventsByDay } from '../../../lib/timetable.js'
+import { formatShortDate, formatTime } from '../../../lib/dates.js'
+import { getFixedEventStart, getFixedEventStatus, groupFixedEventsByDay } from '../../../lib/timetable.js'
 import { CATEGORY_STYLES } from '../../../components/timetable/timetableStyles.js'
 
-function Block({ fixedEvent, onEdit, compact }) {
+/** "From 22 Dec 2026", "Ended 5 Dec 2026" or "Until 30 Apr 2027"; nothing for one that runs with no end. */
+function describeDates(fixedEvent, today) {
+  const status = getFixedEventStatus(fixedEvent, today)
+  if (status === 'upcoming') return `From ${formatShortDate(getFixedEventStart(fixedEvent))}`
+  if (status === 'ended') return `Ended ${formatShortDate(fixedEvent.validTo)}`
+  return fixedEvent.validTo ? `Until ${formatShortDate(fixedEvent.validTo)}` : null
+}
+
+function Block({ fixedEvent, today, onEdit, compact }) {
+  const dates = describeDates(fixedEvent, today)
+  const isEnded = getFixedEventStatus(fixedEvent, today) === 'ended'
   return (
     <button
       type="button"
       onClick={() => onEdit(fixedEvent)}
-      aria-label={`${fixedEvent.title}, ${formatTime(fixedEvent.startTime)} to ${formatTime(fixedEvent.endTime)}. Edit`}
+      aria-label={`${fixedEvent.title}, ${formatTime(fixedEvent.startTime)} to ${formatTime(fixedEvent.endTime)}${dates ? `, ${dates}` : ''}. Edit`}
       className={cn(
         'w-full rounded-md border-l-[3px] px-2.5 py-2 text-left transition-[filter,transform] duration-150 hover:brightness-[0.97] active:scale-[0.99] dark:hover:brightness-125',
         CATEGORY_STYLES[fixedEvent.category] ?? CATEGORY_STYLES.other,
+        isEnded && 'opacity-60',
       )}
     >
       <p className={cn('font-medium text-ink', compact ? 'text-[12.5px] leading-4' : 'text-[13px]')}>{fixedEvent.title}</p>
@@ -26,14 +37,18 @@ function Block({ fixedEvent, onEdit, compact }) {
           <span className="truncate">{fixedEvent.location}</span>
         </p>
       )}
+      {dates && <p className="mt-0.5 text-[11.5px] font-medium text-ink-muted">{dates}</p>}
     </button>
   )
 }
 
 /** Weekly grid on large screens, a day-by-day list on smaller ones. */
-export function WeeklyTimetable({ fixedEvents, todayWeekday, onEdit }) {
+export function WeeklyTimetable({ fixedEvents, today, todayWeekday, onEdit }) {
   const days = groupFixedEventsByDay(fixedEvents)
-  const totalBlocks = fixedEvents.reduce((total, event) => total + event.daysOfWeek.length, 0)
+  // Ended ones stay listed (dimmed) but no longer count.
+  const totalBlocks = fixedEvents
+    .filter((event) => getFixedEventStatus(event, today) !== 'ended')
+    .reduce((total, event) => total + event.daysOfWeek.length, 0)
 
   return (
     <Card aria-labelledby="weekly-title">
@@ -53,7 +68,7 @@ export function WeeklyTimetable({ fixedEvents, todayWeekday, onEdit }) {
             </p>
             <div className="space-y-1.5">
               {day.events.length ? (
-                day.events.map((event) => <Block key={event.id} fixedEvent={event} onEdit={onEdit} compact />)
+                day.events.map((event) => <Block key={event.id} fixedEvent={event} today={today} onEdit={onEdit} compact />)
               ) : (
                 <p className="rounded-md border border-dashed border-line py-3 text-center text-[11.5px] text-ink-subtle">Free</p>
               )}
@@ -77,7 +92,7 @@ export function WeeklyTimetable({ fixedEvents, todayWeekday, onEdit }) {
             </p>
             <div className="grid min-w-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-2">
               {day.events.length ? (
-                day.events.map((event) => <Block key={event.id} fixedEvent={event} onEdit={onEdit} />)
+                day.events.map((event) => <Block key={event.id} fixedEvent={event} today={today} onEdit={onEdit} />)
               ) : (
                 <p className="py-2 text-[13px] text-ink-subtle">Free</p>
               )}

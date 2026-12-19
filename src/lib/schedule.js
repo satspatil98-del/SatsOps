@@ -1,15 +1,11 @@
 import { getDayOfWeek, minutesToTime, timeToMinutes } from './dates.js'
 import { isTaskDone } from './tasks.js'
+import { isFixedEventActiveOn } from './timetable.js'
 
-/** Fixed (recurring weekly) events that occur on a given date. */
+/** Fixed (recurring weekly) events that occur on a given date: the right weekday, from their first day to their last. */
 export function getFixedEventsForDate(fixedEvents, dateKey) {
   const dayOfWeek = getDayOfWeek(dateKey)
-  return fixedEvents.filter(
-    (event) =>
-      event.daysOfWeek.includes(dayOfWeek) &&
-      (!event.validFrom || event.validFrom <= dateKey) &&
-      (!event.validTo || event.validTo >= dateKey),
-  )
+  return fixedEvents.filter((event) => event.daysOfWeek.includes(dayOfWeek) && isFixedEventActiveOn(event, dateKey))
 }
 
 /**

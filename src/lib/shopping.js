@@ -4,7 +4,7 @@
  * list as "Bought this week" for 7 days, and is kept for good under Shopped
  * with the date it was bought.
  */
-import { diffInDays, LOCALE, parseDateKey, toDateKey } from './dates.js'
+import { diffInDays, isDateKey, LOCALE, parseDateKey } from './dates.js'
 import { roundMoney } from './money.js'
 
 export const SHOPPING_PRIORITIES = Object.freeze([
@@ -117,9 +117,6 @@ export function groupPurchasesByMonth(items, query = '') {
     total: sumCosts(monthItems),
   }))
 }
-
-/** A real calendar date (not 31 February). */
-const isDateKey = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && toDateKey(parseDateKey(value)) === value
 
 /**
  * Check the item form. `boughtOn` is only checked when it is given (editing a bought item).

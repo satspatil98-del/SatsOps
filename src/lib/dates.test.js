@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays,
+  isDateKey,
   diffInDays,
   formatDuration,
   formatRelativeDay,
@@ -55,5 +56,17 @@ describe('formatRelativeDay', () => {
     expect(formatRelativeDay('2026-12-12', '2026-12-11')).toBe('Tomorrow')
     expect(formatRelativeDay('2026-12-10', '2026-12-11')).toBe('Yesterday')
     expect(formatRelativeDay('2026-12-07', '2026-12-11')).toBe('4 days ago')
+  })
+})
+
+describe('isDateKey', () => {
+  it('accepts real calendar dates only', () => {
+    expect(isDateKey('2026-12-07')).toBe(true)
+    expect(isDateKey('2028-02-29')).toBe(true)
+    expect(isDateKey('2026-02-29')).toBe(false)
+    expect(isDateKey('2026-13-01')).toBe(false)
+    expect(isDateKey('7/12/2026')).toBe(false)
+    expect(isDateKey('')).toBe(false)
+    expect(isDateKey(null)).toBe(false)
   })
 })

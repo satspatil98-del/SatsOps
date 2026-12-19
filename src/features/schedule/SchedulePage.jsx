@@ -135,7 +135,7 @@ export function SchedulePage() {
 
       <TaskDialog isOpen={dialog.type === 'task'} task={dialog.item} defaults={{ dueDate: date }} onClose={closeDialog} />
       <EventDialog isOpen={dialog.type === 'event'} event={dialog.item} defaultDate={date} onClose={closeDialog} />
-      <FixedEventDialog isOpen={dialog.type === 'fixed'} fixedEvent={dialog.item} onClose={closeDialog} />
+      <FixedEventDialog isOpen={dialog.type === 'fixed'} fixedEvent={dialog.item} defaultStartDate={date} onClose={closeDialog} />
       <CaptureDialog
         isOpen={dialog.type === 'photo' || dialog.type === 'file'}
         mode={dialog.type === 'file' ? 'file' : 'photo'}

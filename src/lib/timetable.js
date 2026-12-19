@@ -1,4 +1,4 @@
-import { diffInDays, timeToMinutes } from './dates.js'
+import { diffInDays, isDateKey, timeToMinutes, toDateKey } from './dates.js'
 
 /** Week starting Monday, as used in Indian academic and office timetables. 0 = Sunday. */
 export const WEEK_DAYS = Object.freeze([
@@ -45,7 +45,39 @@ function validateTimes(values, errors, { required }) {
   }
 }
 
-/** Validate a recurring weekly commitment (class, shift, practice). */
+/**
+ * The first day a weekly commitment shows on the calendar: its start date, or,
+ * for one saved without a start date (before the form had one, or imported),
+ * the day it was added. Null only when neither is known.
+ */
+export function getFixedEventStart(fixedEvent) {
+  if (fixedEvent.validFrom) return fixedEvent.validFrom
+  const added = fixedEvent.createdAt ? new Date(fixedEvent.createdAt) : null
+  return added && !Number.isNaN(added.getTime()) ? toDateKey(added) : null
+}
+
+/** Whether a weekly commitment runs on `dateKey`: on or after its first day and not after its last. */
+export function isFixedEventActiveOn(fixedEvent, dateKey) {
+  const start = getFixedEventStart(fixedEvent)
+  return (!start || start <= dateKey) && (!fixedEvent.validTo || fixedEvent.validTo >= dateKey)
+}
+
+/**
+ * Where a weekly commitment stands on `todayKey`, for the timetable:
+ * 'upcoming' (starts later), 'ended' (its last day has passed) or 'active'.
+ */
+export function getFixedEventStatus(fixedEvent, todayKey) {
+  const start = getFixedEventStart(fixedEvent)
+  if (start && start > todayKey) return 'upcoming'
+  if (fixedEvent.validTo && fixedEvent.validTo < todayKey) return 'ended'
+  return 'active'
+}
+
+/**
+ * Validate a recurring weekly commitment (class, shift, practice). The form
+ * sends `validFrom` (first day, required) and `validTo` (last day, optional);
+ * imported drafts don't, and keep the dates they have.
+ */
 export function validateFixedEventInput(input) {
   const values = {
     title: (input.title ?? '').trim(),
@@ -59,6 +91,13 @@ export function validateFixedEventInput(input) {
   if (!values.title) errors.title = 'Give it a name.'
   if (values.daysOfWeek.length === 0) errors.daysOfWeek = 'Pick at least one day.'
   validateTimes(values, errors, { required: true })
+  if ('validFrom' in input) {
+    values.validFrom = input.validFrom || ''
+    values.validTo = input.validTo || null
+    if (!isDateKey(values.validFrom)) errors.validFrom = 'Choose the first day.'
+    if (values.validTo && !isDateKey(values.validTo)) errors.validTo = 'Enter a valid date.'
+    else if (values.validTo && !errors.validFrom && values.validTo < values.validFrom) errors.validTo = 'The last day can’t be before the first day.'
+  }
   return { values, errors, isValid: Object.keys(errors).length === 0 }
 }
 

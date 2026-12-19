@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { formatCountdown, groupFixedEventsByDay, splitEventsByDate, validateEventInput, validateFixedEventInput } from './timetable.js'
+import {
+  formatCountdown,
+  getFixedEventStart,
+  getFixedEventStatus,
+  groupFixedEventsByDay,
+  isFixedEventActiveOn,
+  splitEventsByDate,
+  validateEventInput,
+  validateFixedEventInput,
+} from './timetable.js'
 
 const TODAY = '2026-12-11'
 
@@ -28,6 +37,54 @@ describe('validateFixedEventInput', () => {
 
   it('rejects malformed times', () => {
     expect(validateFixedEventInput({ title: 'Lab', daysOfWeek: [2], startTime: '25:00', endTime: '26:00' }).errors.startTime).toBe('Use a valid time.')
+  })
+
+  const GYM = { title: 'Lower body', category: 'session', daysOfWeek: [6], startTime: '18:00', endTime: '20:00' }
+
+  it('keeps the first and last day from the form; the last day is optional', () => {
+    expect(validateFixedEventInput({ ...GYM, validFrom: '2026-12-07', validTo: '' }).values).toMatchObject({ validFrom: '2026-12-07', validTo: null })
+    expect(validateFixedEventInput({ ...GYM, validFrom: '2026-12-07', validTo: '2027-03-31' }).values.validTo).toBe('2027-03-31')
+  })
+
+  it('needs a real first day and a last day on or after it', () => {
+    expect(validateFixedEventInput({ ...GYM, validFrom: '' }).errors.validFrom).toBe('Choose the first day.')
+    expect(validateFixedEventInput({ ...GYM, validFrom: '2026-02-30' }).errors.validFrom).toBe('Choose the first day.')
+    expect(validateFixedEventInput({ ...GYM, validFrom: '2026-12-07', validTo: '2026-12-06' }).errors.validTo).toBe('The last day can’t be before the first day.')
+    expect(validateFixedEventInput({ ...GYM, validFrom: '2026-12-07', validTo: '2026-12-07' }).isValid).toBe(true)
+  })
+
+  it('leaves the dates alone for imported drafts, which don’t send them', () => {
+    const result = validateFixedEventInput(GYM)
+    expect(result.isValid).toBe(true)
+    expect('validFrom' in result.values).toBe(false)
+  })
+})
+
+describe('first and last day of a weekly commitment', () => {
+  const added = (createdAt, extra = {}) => ({ ...GYM_ITEM, createdAt, ...extra })
+  const GYM_ITEM = { id: 'gym', daysOfWeek: [6], validFrom: null, validTo: null }
+
+  it('starts on its first day, or on the day it was added when it has none', () => {
+    expect(getFixedEventStart(added('2026-12-12T10:00:00.000Z', { validFrom: '2026-12-07' }))).toBe('2026-12-07')
+    expect(getFixedEventStart(added(new Date(2026, 11, 7, 18, 30).toISOString()))).toBe('2026-12-07')
+    expect(getFixedEventStart(added(undefined))).toBeNull()
+    expect(getFixedEventStart(added('not a date'))).toBeNull()
+  })
+
+  it('runs from its first day to its last, inclusive', () => {
+    const gym = added(new Date(2026, 11, 7, 9).toISOString(), { validTo: '2027-01-30' })
+    expect(isFixedEventActiveOn(gym, '2026-12-05')).toBe(false) // the Saturday before it was added
+    expect(isFixedEventActiveOn(gym, '2026-12-07')).toBe(true)
+    expect(isFixedEventActiveOn(gym, '2027-01-30')).toBe(true)
+    expect(isFixedEventActiveOn(gym, '2027-01-31')).toBe(false)
+    expect(isFixedEventActiveOn({ ...GYM_ITEM }, '2020-01-01')).toBe(true) // nothing known: always
+  })
+
+  it('says whether it is upcoming, running or ended', () => {
+    const gym = added(new Date(2026, 11, 7, 9).toISOString(), { validFrom: '2026-12-14', validTo: '2027-01-30' })
+    expect(getFixedEventStatus(gym, TODAY)).toBe('upcoming')
+    expect(getFixedEventStatus(gym, '2026-12-14')).toBe('active')
+    expect(getFixedEventStatus(gym, '2027-02-01')).toBe('ended')
   })
 })
 

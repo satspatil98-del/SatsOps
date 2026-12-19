@@ -4,11 +4,11 @@ import { Button } from '../ui/Button.jsx'
 import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog.jsx'
 import { Field, SelectInput, TextInput } from '../ui/FormControls.jsx'
 import { DayPicker } from './DayPicker.jsx'
-import { FIXED_EVENT_CATEGORIES, validateFixedEventInput } from '../../lib/timetable.js'
-import { useAppActions } from '../../state/hooks.js'
+import { FIXED_EVENT_CATEGORIES, getFixedEventStart, validateFixedEventInput } from '../../lib/timetable.js'
+import { useAppActions, useToday } from '../../state/hooks.js'
 
-/** Add or edit a recurring weekly commitment. */
-export function FixedEventDialog({ isOpen, onClose, fixedEvent = null }) {
+/** Add or edit a recurring weekly commitment. A new one starts on `defaultStartDate` (today if not given). */
+export function FixedEventDialog({ isOpen, onClose, fixedEvent = null, defaultStartDate }) {
   return (
     <Dialog
       isOpen={isOpen}
@@ -16,13 +16,14 @@ export function FixedEventDialog({ isOpen, onClose, fixedEvent = null }) {
       title={fixedEvent ? 'Edit class or commitment' : 'Add class or commitment'}
       description="Something that repeats every week, like a lecture, lab, shift or practice."
     >
-      <FixedEventForm key={fixedEvent?.id ?? 'new'} fixedEvent={fixedEvent} onClose={onClose} />
+      <FixedEventForm key={fixedEvent?.id ?? 'new'} fixedEvent={fixedEvent} defaultStartDate={defaultStartDate} onClose={onClose} />
     </Dialog>
   )
 }
 
-function FixedEventForm({ fixedEvent, onClose }) {
+function FixedEventForm({ fixedEvent, defaultStartDate, onClose }) {
   const { addFixedEvent, editFixedEvent, removeFixedEvent } = useAppActions()
+  const today = useToday()
   const formId = useId()
   const fieldId = (name) => `${formId}-${name}`
   const [form, setForm] = useState(() => ({
@@ -32,6 +33,9 @@ function FixedEventForm({ fixedEvent, onClose }) {
     startTime: fixedEvent?.startTime ?? '09:00',
     endTime: fixedEvent?.endTime ?? '10:00',
     location: fixedEvent?.location ?? '',
+    // A new one starts on the day chosen (or today); one saved without a first day shows the day it was added.
+    validFrom: (fixedEvent ? getFixedEventStart(fixedEvent) : defaultStartDate) || today,
+    validTo: fixedEvent?.validTo ?? '',
   }))
   const [errors, setErrors] = useState({})
   const [isSaving, setIsSaving] = useState(false)
@@ -88,6 +92,18 @@ function FixedEventForm({ fixedEvent, onClose }) {
           <Field label="Ends" htmlFor={fieldId('endTime')} error={errors.endTime}>
             <TextInput id={fieldId('endTime')} type="time" value={form.endTime} onChange={update('endTime')} error={errors.endTime} />
           </Field>
+        </div>
+
+        <div>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="First day" htmlFor={fieldId('validFrom')} error={errors.validFrom}>
+              <TextInput id={fieldId('validFrom')} type="date" value={form.validFrom} onChange={update('validFrom')} error={errors.validFrom} />
+            </Field>
+            <Field label="Last day" htmlFor={fieldId('validTo')} error={errors.validTo} optional>
+              <TextInput id={fieldId('validTo')} type="date" value={form.validTo} min={form.validFrom || undefined} onChange={update('validTo')} error={errors.validTo} />
+            </Field>
+          </div>
+          <p className="mt-1.5 text-[12.5px] text-ink-subtle">It shows on your calendar from the first day. Leave the last day empty if it keeps going.</p>
         </div>
 
         <Field label="Location" htmlFor={fieldId('location')} optional>
