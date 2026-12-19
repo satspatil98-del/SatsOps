@@ -4,6 +4,7 @@ import { ACHIEVEMENT_ICONS, FALLBACK_ACHIEVEMENT_ICON } from '../../../component
 import { LevelBadge } from '../../../components/gamification/LevelBadge.jsx'
 import { XpBar } from '../../../components/gamification/XpBar.jsx'
 import { Badge } from '../../../components/ui/Badge.jsx'
+import { isFeatureAvailable } from '../../../config/navigation.js'
 import { cn } from '../../../lib/cn.js'
 import { ACHIEVEMENTS } from '../../../lib/achievements.js'
 import { toDateKey } from '../../../lib/dates.js'
@@ -16,7 +17,7 @@ function useLatestAchievement() {
   return latest ? (ACHIEVEMENTS.find((achievement) => achievement.key === latest.achievementKey) ?? null) : null
 }
 
-/** Level, rank, XP bar, XP earned today and the latest badge, along the bottom of the Today card. */
+/** Level, rank, XP bar, XP earned today and the latest badge (once Achievements is built), along the bottom of the Today card. */
 export function LevelStrip({ today, className }) {
   const xp = useXp()
   const latest = useLatestAchievement()
@@ -48,7 +49,7 @@ export function LevelStrip({ today, className }) {
         <span className="inline-flex items-center gap-1.5 font-medium text-xp-700 tabular dark:text-xp-300">
           <Zap size={13} aria-hidden="true" className="fill-current" />+{xpToday} XP today
         </span>
-        {latest && (
+        {latest && isFeatureAvailable('achievements') && (
           <Link
             to="/achievements"
             className="inline-flex items-center gap-1.5 rounded-md text-ink-muted transition-colors duration-150 hover:text-ink"

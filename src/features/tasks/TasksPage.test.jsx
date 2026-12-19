@@ -15,7 +15,7 @@ async function renderTasks() {
 
 const group = (name) => screen.getByRole('region', { name: new RegExp(`^${name}`) })
 const dialog = (name) => screen.getByRole('dialog', { name })
-const xpToNextLevel = () => screen.getAllByRole('link', { name: /XP to next level/ })[0].getAttribute('aria-label')
+const xpToNextLevel = () => screen.getAllByLabelText(/XP to next level/)[0].getAttribute('aria-label')
 
 describe('Tasks page', () => {
   it('groups open tasks by due date', async () => {

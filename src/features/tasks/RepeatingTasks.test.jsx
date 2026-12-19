@@ -11,7 +11,7 @@ pinToday()
 const dialog = (name) => screen.getByRole('dialog', { name })
 const card = (name) => screen.getByRole('region', { name })
 const group = (name) => screen.getByRole('region', { name: new RegExp(`^${name}`) })
-const xpToNextLevel = () => Number(screen.getAllByRole('link', { name: /XP to next level/ })[0].getAttribute('aria-label').match(/(\d+) XP to next level/)[1])
+const xpToNextLevel = () => Number(screen.getAllByLabelText(/XP to next level/)[0].getAttribute('aria-label').match(/(\d+) XP to next level/)[1])
 const stored = () => JSON.parse(localStorage.getItem('satsops:v1'))
 
 /** A planner with one repeating task, saved before the app opens. */

@@ -1,4 +1,4 @@
-import { NAV_ITEMS, NAV_SECTIONS } from '../../config/navigation.js'
+import { getMenuItems, NAV_SECTIONS } from '../../config/navigation.js'
 import { cn } from '../../lib/cn.js'
 import { FeedbackButton } from '../feedback/FeedbackButton.jsx'
 import { BrandMark } from './BrandMark.jsx'
@@ -11,7 +11,11 @@ import { ThemeToggle } from './ThemeToggle.jsx'
  * `isRail` renders the compact icon-only version.
  */
 export function Sidebar({ isRail = false, onNavigate, headerAction, className }) {
-  const systemItems = NAV_ITEMS.filter((item) => item.section === 'system')
+  const systemItems = getMenuItems('system')
+  // A section whose areas are all still to come is left out, heading and all.
+  const sections = NAV_SECTIONS.map((section) => ({ ...section, items: getMenuItems(section.key) })).filter(
+    (section) => section.items.length > 0,
+  )
 
   return (
     <div className={cn('flex h-full flex-col', className)}>
@@ -21,7 +25,7 @@ export function Sidebar({ isRail = false, onNavigate, headerAction, className })
       </div>
 
       <nav aria-label="Main" className={cn('flex-1 overflow-y-auto pt-2', isRail ? 'px-3' : 'px-3')}>
-        {NAV_SECTIONS.map((section) => (
+        {sections.map((section) => (
           <div key={section.key} className="mb-5">
             {isRail ? (
               <div className="mx-auto mb-2 h-px w-6 bg-line first:hidden" aria-hidden="true" />
@@ -31,7 +35,7 @@ export function Sidebar({ isRail = false, onNavigate, headerAction, className })
               </p>
             )}
             <ul className={cn('space-y-0.5', isRail && 'flex flex-col items-center gap-1 space-y-0')}>
-              {NAV_ITEMS.filter((item) => item.section === section.key).map((item) => (
+              {section.items.map((item) => (
                 <li key={item.key}>
                   <NavItemLink item={item} isRail={isRail} onNavigate={onNavigate} />
                 </li>

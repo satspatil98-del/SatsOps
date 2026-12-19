@@ -81,7 +81,7 @@ export function HabitsCard({ className }) {
         <EmptyState
           icon={Repeat}
           title="No habits yet"
-          description="Daily habits with streaks and XP arrive with the Habit Tracker in Phase 4."
+          description="Add a habit in the Habit Tracker to check in here each day and build a streak."
           className="pt-2 pb-8"
         />
       )}

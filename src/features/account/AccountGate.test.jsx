@@ -383,7 +383,8 @@ describe('first sign-in on this device', () => {
       }),
     )
     expect(screen.getByText('Nothing planned today')).toBeTruthy()
-    expect(screen.getByText('No habits yet')).toBeTruthy()
+    // No Habits card until the Habit Tracker is built.
+    expect(screen.queryByRole('region', { name: 'Habits' })).toBeNull()
 
     const planner = storedPlanner('acc-priya')
     expect(planner.tasks).toEqual([])

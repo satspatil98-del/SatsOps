@@ -6,18 +6,22 @@ const RINGS = [
 ]
 
 /**
- * Two concentric rings for today: tasks outside, habits inside, with the
- * overall percentage in the middle. `size` is the outer diameter in px; the
- * rings scale with it, so a parent can shrink them by setting `--rings-size`.
+ * Concentric rings for today: tasks outside, habits inside (only with
+ * `showHabits`), with the overall percentage in the middle. `size` is the
+ * outer diameter in px; the rings scale with it, so a parent can shrink them
+ * by setting `--rings-size`.
  */
-export function ActivityRings({ progress, size = 128, stroke = 11, gap = 4, className }) {
+export function ActivityRings({ progress, showHabits = true, size = 128, stroke = 11, gap = 4, className }) {
   const { tasksDone, tasksTotal, habitsDone, habitsTotal, value } = progress
   const fractions = {
     tasks: tasksTotal ? tasksDone / tasksTotal : 0,
     habits: habitsTotal ? habitsDone / habitsTotal : 0,
   }
   const percent = Math.round(value * 100)
-  const label = `Today ${percent}% done: ${tasksDone} of ${tasksTotal} tasks and ${habitsDone} of ${habitsTotal} habits`
+  const rings = showHabits ? RINGS : RINGS.filter((ring) => ring.key === 'tasks')
+  const label = showHabits
+    ? `Today ${percent}% done: ${tasksDone} of ${tasksTotal} tasks and ${habitsDone} of ${habitsTotal} habits`
+    : `Today ${percent}% done: ${tasksDone} of ${tasksTotal} tasks`
 
   return (
     <div
@@ -27,7 +31,7 @@ export function ActivityRings({ progress, size = 128, stroke = 11, gap = 4, clas
       style={{ '--rings-default': `${size}px` }}
     >
       <svg width="100%" height="100%" viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" aria-hidden="true">
-        {RINGS.map((ring, index) => {
+        {rings.map((ring, index) => {
           const radius = size / 2 - stroke / 2 - index * (stroke + gap)
           const circumference = 2 * Math.PI * radius
           const fraction = Math.min(1, Math.max(0, fractions[ring.key]))

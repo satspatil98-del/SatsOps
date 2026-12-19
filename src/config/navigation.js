@@ -145,3 +145,18 @@ export const NAV_SECTIONS = Object.freeze([
 export function getNavItem(key) {
   return NAV_ITEMS.find((item) => item.key === key)
 }
+
+/**
+ * Whether an area is built (`isAvailable`). Until it is, it stays out of the
+ * menu, and the parts of other pages that belong to it (the dashboard's Habits
+ * card, goals, badges) stay hidden too, so nothing shows "coming soon".
+ * Its page still answers its address, with the planned state.
+ */
+export function isFeatureAvailable(key) {
+  return getNavItem(key)?.isAvailable === true
+}
+
+/** The built areas in one menu section. */
+export function getMenuItems(sectionKey) {
+  return NAV_ITEMS.filter((item) => item.section === sectionKey && item.isAvailable)
+}

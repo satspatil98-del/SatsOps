@@ -126,29 +126,32 @@ describe('dashboard (Phase 3c)', () => {
     expect(within(within(day).getByRole('list', { name: 'Any time today' })).getByText('Email Prof. Iyer about the project extension')).toBeTruthy()
   })
 
-  it('checks in a habit from the Habits card', async () => {
+  it('keeps features still to come off the home screen', async () => {
     await renderDashboard()
-    const habits = card('Habits')
-    const meta = () => within(habits).getByText(/ of \d+ today$/).textContent
-    const before = Number(meta().split(' ')[0])
-    fireEvent.click(within(habits).getByRole('button', { name: 'Check in Aptitude practice for today' }))
-    await waitFor(() =>
-      expect(within(habits).getByRole('button', { name: 'Undo today’s check-in for Aptitude practice' }).getAttribute('aria-pressed')).toBe('true'),
-    )
-    expect(Number(meta().split(' ')[0])).toBe(before + 1)
+    // No Habits card, goals or badges until the Habit Tracker, Goals and Achievements are built.
+    expect(screen.queryByRole('region', { name: 'Habits' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /All goals|Habit tracker|Latest badge/ })).toBeNull()
+    expect(screen.queryByText(/Phase \d/)).toBeNull()
+    // The rings count tasks only, beside what is left of the day.
+    expect(screen.getByRole('img', { name: /^Today \d+% done: \d+ of \d+ tasks$/ })).toBeTruthy()
+    const today = card('Good morning, Aarav')
+    expect(within(today).queryByText('Habits')).toBeNull()
+    expect(within(today).getByText('Commitments').nextSibling.textContent).toMatch(/^\d+ left$/)
+    expect(within(today).getByText('Free time').nextSibling.textContent).toMatch(/^(\d+h)? ?(\d+m)?$|^None$/)
+    // The level in the top bar is not a link to the Achievements page yet.
+    expect(screen.queryByRole('link', { name: /View achievements/ })).toBeNull()
   })
 
-  it('shows the week’s XP, stats and goals, and counts today’s XP as it’s earned', async () => {
+  it('shows the week’s XP and stats, and counts today’s XP as it’s earned', async () => {
     await renderDashboard()
     const week = card('This week')
     const chart = within(week).getByRole('img', { name: /^XP earned per day over the last 7 days/ })
     const todayXp = () => Number(chart.getAttribute('aria-label').match(/Fri (\d+) XP$/)[1])
     const before = todayXp()
-    for (const label of ['Tasks finished', 'Habit check-ins', 'Best streak', 'Daily average']) {
+    for (const label of ['Tasks finished', 'Days with XP', /^Best day · \w{3}$/, 'Daily average']) {
       expect(within(week).getByText(label)).toBeTruthy()
     }
-    expect(within(week).getByText('Secure a final placement offer')).toBeTruthy()
-    expect(within(week).getByRole('link', { name: 'All goals' }).getAttribute('href')).toBe('/goals')
+    expect(within(week).queryByText(/Habit check-ins|Best streak|Goals/)).toBeNull()
 
     showWholeDay()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mark “Call home” as done' }))

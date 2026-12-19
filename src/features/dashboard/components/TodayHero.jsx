@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Flame } from 'lucide-react'
+import { CalendarClock, Coffee, Flame } from 'lucide-react'
 import { AddMenu } from '../../../components/capture/AddMenu.jsx'
 import { CaptureDialog } from '../../../components/capture/CaptureDialog.jsx'
 import { TaskDialog } from '../../../components/tasks/TaskDialog.jsx'
 import { EventDialog } from '../../../components/timetable/EventDialog.jsx'
 import { FixedEventDialog } from '../../../components/timetable/FixedEventDialog.jsx'
 import { cn } from '../../../lib/cn.js'
-import { formatLongDate, getDayPeriod, timeToMinutes } from '../../../lib/dates.js'
+import { formatDuration, formatLongDate, getDayPeriod, timeToMinutes } from '../../../lib/dates.js'
 import { getSkyPeriod } from '../../../lib/sky.js'
 import { getCurrentStreak } from '../../../lib/streaks.js'
 import { useHabits, useProfile } from '../../../state/hooks.js'
@@ -45,15 +45,27 @@ function LegendRow({ dotClass, label, value }) {
   )
 }
 
+/** A legend row led by an icon instead of a ring colour. */
+function IconRow({ icon: Icon, iconClass, label, value, className }) {
+  return (
+    <li className={cn('flex items-center gap-2.5', className)}>
+      <Icon size={14} aria-hidden="true" className={cn('-ml-0.5 shrink-0', iconClass)} />
+      <span className="text-ink-muted">{label}</span>
+      <span className="ml-auto pl-3 font-semibold text-ink tabular">{value}</span>
+    </li>
+  )
+}
+
 /**
  * The top of the dashboard: greeting, what's left today, the activity rings
- * (tasks and habits), and level progress. Glass over the sky backdrop.
+ * and level progress. Glass over the sky backdrop. Until the Habit Tracker is
+ * built, the rings show tasks only, beside the classes and free time left today.
  */
 export function TodayHero() {
   const profile = useProfile()
   const habits = useHabits()
   const data = useDashboardData()
-  const { progress, today } = data
+  const { progress, restOfDay, showsHabits, today } = data
   const [openDialog, setOpenDialog] = useState(null)
   const closeDialog = () => setOpenDialog(null)
   const firstName = profile.name.split(' ')[0]
@@ -90,15 +102,32 @@ export function TodayHero() {
 
             {/* Frosted panel, so the rings and numbers stay readable whatever the sky behind them. */}
             <div className="flex items-center gap-4 rounded-xl bg-surface/60 p-3.5 ring-1 ring-white/60 backdrop-blur-md sm:gap-7 sm:pr-5 dark:bg-surface/45 dark:ring-white/10">
-              <ActivityRings progress={progress} size={124} className="max-sm:[--rings-size:104px]" />
+              <ActivityRings progress={progress} showHabits={showsHabits} size={124} className="max-sm:[--rings-size:104px]" />
               <ul className="min-w-0 flex-1 space-y-2.5 text-[13px] sm:max-w-60 lg:w-48 lg:flex-none">
                 <LegendRow dotClass="bg-brand-500" label="Tasks" value={`${progress.tasksDone} of ${progress.tasksTotal}`} />
-                <LegendRow dotClass="bg-emerald-500" label="Habits" value={`${progress.habitsDone} of ${progress.habitsTotal}`} />
-                <li className="flex items-center gap-2.5 border-t border-line pt-2.5">
-                  <Flame size={14} aria-hidden="true" className={cn('-ml-0.5 shrink-0', bestStreak > 0 ? 'text-orange-500' : 'text-ink-subtle')} />
-                  <span className="text-ink-muted">Best streak</span>
-                  <span className="ml-auto pl-3 font-semibold text-ink tabular">{plural(bestStreak, 'day')}</span>
-                </li>
+                {showsHabits ? (
+                  <>
+                    <LegendRow dotClass="bg-emerald-500" label="Habits" value={`${progress.habitsDone} of ${progress.habitsTotal}`} />
+                    <IconRow
+                      icon={Flame}
+                      iconClass={bestStreak > 0 ? 'text-orange-500' : 'text-ink-subtle'}
+                      label="Best streak"
+                      value={plural(bestStreak, 'day')}
+                      className="border-t border-line pt-2.5"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <IconRow icon={CalendarClock} iconClass="text-ink-subtle" label="Commitments" value={`${restOfDay.commitmentsLeft} left`} />
+                    <IconRow
+                      icon={Coffee}
+                      iconClass="text-emerald-500"
+                      label="Free time"
+                      value={restOfDay.freeMinutes > 0 ? formatDuration(restOfDay.freeMinutes) : 'None'}
+                      className="border-t border-line pt-2.5"
+                    />
+                  </>
+                )}
               </ul>
             </div>
           </div>

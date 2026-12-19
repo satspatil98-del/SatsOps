@@ -5,7 +5,7 @@ import { cn } from '../../lib/cn.js'
  * One sidebar link. In `rail` mode only the icon shows, with a hover/focus tooltip.
  */
 export function NavItemLink({ item, isRail = false, onNavigate }) {
-  const { label, path, icon: Icon, isAvailable } = item
+  const { label, path, icon: Icon } = item
 
   return (
     <NavLink
@@ -34,11 +34,6 @@ export function NavItemLink({ item, isRail = false, onNavigate }) {
             )}
           />
           {!isRail && <span className="flex-1 truncate">{label}</span>}
-          {!isRail && !isAvailable && (
-            <span className="rounded px-1.5 py-px text-[10.5px] font-medium text-ink-subtle ring-1 ring-line ring-inset">
-              Soon
-            </span>
-          )}
           {isRail && (
             <span
               role="tooltip"

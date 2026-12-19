@@ -1,3 +1,4 @@
+import { findFreeSlots } from './calendar.js'
 import { addDays, lastNDays, timeToMinutes, toDateKey } from './dates.js'
 import { xpByDay } from './gamification.js'
 import { getCurrentStreak, isScheduledOn } from './streaks.js'
@@ -103,9 +104,22 @@ export function getTodayProgress({ tasks, habits, today }) {
 }
 
 /**
+ * What is left of today: classes, events and exams not over yet, and the free
+ * time from now to the end of the user's day, around them and planned tasks
+ * (the same rule as the calendar's free time).
+ * @returns {{ commitmentsLeft: number, freeMinutes: number }}
+ */
+export function getRestOfDay({ timeline, nowMinutes, dayStart, dayEnd }) {
+  return {
+    commitmentsLeft: timeline.filter((item) => item.kind !== 'task' && timeToMinutes(item.endTime) > nowMinutes).length,
+    freeMinutes: findFreeSlots(timeline, { dayStart, dayEnd, fromMinutes: nowMinutes }).reduce((total, slot) => total + slot.minutes, 0),
+  }
+}
+
+/**
  * The last seven days at a glance: XP per day (and the change on the seven
- * before), tasks finished, how often due habits were checked in, and the
- * best current streak.
+ * before), the best day and how many days earned XP, tasks finished, how often
+ * due habits were checked in, and the best current streak.
  */
 export function getWeekSummary({ xpEvents, tasks, habits, today }) {
   const days = lastNDays(today, 7)
@@ -127,9 +141,13 @@ export function getWeekSummary({ xpEvents, tasks, habits, today }) {
     }
   }
 
+  const bestDay = xpDays.reduce((best, day) => (day.xp > (best?.xp ?? 0) ? day : best), null)
+
   return {
     xpDays,
     xpTotal,
+    bestDay,
+    activeDays: xpDays.filter((day) => day.xp > 0).length,
     xpChange: previousTotal === 0 ? null : Math.round(((xpTotal - previousTotal) / previousTotal) * 100),
     tasksDone,
     habitRate: due === 0 ? null : checkedIn / due,

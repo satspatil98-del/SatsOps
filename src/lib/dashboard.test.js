@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDayPlan, getTodayProgress, getWeekSummary, minutesUntil } from './dashboard.js'
+import { buildDayPlan, getRestOfDay, getTodayProgress, getWeekSummary, minutesUntil } from './dashboard.js'
 import { buildDayTimeline } from './schedule.js'
 import { getCelestialPosition, getSkyPeriod } from './sky.js'
 
@@ -172,10 +172,42 @@ describe('getWeekSummary', () => {
     expect(summary.bestStreak).toBe(3)
   })
 
+  it('finds the best day and counts the days that earned XP', () => {
+    const xpEvents = [xp('2026-12-11', 50), xp('2026-12-09', 80), xp('2026-12-09', 20), xp('2026-12-01', 500)]
+    const summary = getWeekSummary({ xpEvents, tasks: [], habits: [], today: TODAY })
+    expect(summary.bestDay).toEqual({ dateKey: '2026-12-09', xp: 100 })
+    expect(summary.activeDays).toBe(2)
+  })
+
+  it('has no best day in a week without XP', () => {
+    const summary = getWeekSummary({ xpEvents: [], tasks: [], habits: [], today: TODAY })
+    expect(summary.bestDay).toBeNull()
+    expect(summary.activeDays).toBe(0)
+  })
+
   it('has no habit rate or streak without habits', () => {
     const summary = getWeekSummary({ xpEvents: [], tasks: [], habits: [], today: TODAY })
     expect(summary.habitRate).toBeNull()
     expect(summary.bestStreak).toBe(0)
+  })
+})
+
+describe('getRestOfDay', () => {
+  const timeline = [
+    { kind: 'fixed', startTime: '09:00', endTime: '10:30' },
+    { kind: 'task', startTime: '13:00', endTime: '14:00' },
+    { kind: 'event', startTime: '16:00', endTime: '17:00' },
+  ]
+  const day = { dayStart: '07:00', dayEnd: '18:00' }
+
+  it('counts classes and events not over yet, and the free time left around everything', () => {
+    // 10:00: the class runs until 10:30. Free: 10:40–12:50, 14:10–15:50 and 17:10–18:00.
+    expect(getRestOfDay({ timeline, nowMinutes: 600, ...day })).toEqual({ commitmentsLeft: 2, freeMinutes: 130 + 100 + 50 })
+  })
+
+  it('leaves out what is over and time already gone', () => {
+    expect(getRestOfDay({ timeline, nowMinutes: 17 * 60 + 30, ...day })).toEqual({ commitmentsLeft: 0, freeMinutes: 30 })
+    expect(getRestOfDay({ timeline, nowMinutes: 18 * 60 + 30, ...day })).toEqual({ commitmentsLeft: 0, freeMinutes: 0 })
   })
 })
 

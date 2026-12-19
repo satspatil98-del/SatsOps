@@ -18,7 +18,7 @@ const rangeLabel = () => screen.getByRole('heading', { level: 2, name: /2026$/ }
 const search = (router) => new URLSearchParams(router.state.location.search)
 const dialog = (name) => screen.getByRole('dialog', { name })
 const agenda = (name) => screen.getByRole('region', { name })
-const xpToNextLevel = () => Number(screen.getAllByRole('link', { name: /XP to next level/ })[0].getAttribute('aria-label').match(/(\d+) XP to next level/)[1])
+const xpToNextLevel = () => Number(screen.getAllByLabelText(/XP to next level/)[0].getAttribute('aria-label').match(/(\d+) XP to next level/)[1])
 
 describe('My Schedule on a phone', () => {
   it('opens on today’s agenda with classes, task blocks, due tasks and free time', async () => {

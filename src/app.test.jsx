@@ -21,12 +21,16 @@ describe('navigation', () => {
     expect(await screen.findByRole('heading', { level: 1, name: label })).toBeTruthy()
   })
 
-  it('shows every navigation item in the sidebar, linked to its page', async () => {
+  it('shows every built area in the sidebar, linked to its page, and none still to come', async () => {
     await renderDashboard()
     const nav = screen.getAllByRole('navigation', { name: 'Main' })[0]
     for (const item of NAV_ITEMS.filter((navItem) => navItem.section !== 'system')) {
-      expect(within(nav).getByRole('link', { name: new RegExp(item.label) }).getAttribute('href')).toBe(item.path)
+      const link = within(nav).queryByRole('link', { name: new RegExp(item.label) })
+      if (item.isAvailable) expect(link.getAttribute('href')).toBe(item.path)
+      else expect(link).toBeNull()
     }
+    // A section with nothing built yet has no heading either.
+    expect(within(nav).queryByText('Grow')).toBeNull()
   })
 
   it('shows a not-found page for unknown routes', async () => {
@@ -48,7 +52,7 @@ describe('navigation', () => {
 describe('dashboard', () => {
   it('renders every widget with sample data', async () => {
     await renderDashboard()
-    for (const name of ['Your day', 'Habits', 'Coming up', 'This week']) {
+    for (const name of ['Your day', 'Coming up', 'Cart Compass', 'This week']) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeTruthy()
     }
     expect(screen.getByRole('img', { name: /^Today \d+% done/ })).toBeTruthy()
@@ -65,13 +69,6 @@ describe('dashboard', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Mark “Finalise slides for the marketing case competition” as not done/ }))
     await waitFor(() => expect(within(levelCard()).getByText('2,585 XP earned in total')).toBeTruthy())
-  })
-
-  it('awards a streak bonus when a habit check-in reaches 7 days', async () => {
-    await renderDashboard()
-    fireEvent.click(screen.getByRole('button', { name: 'Check in Aptitude practice for today' }))
-    await waitFor(() => expect(within(levelCard()).getByText('2,645 XP earned in total')).toBeTruthy())
-    expect(screen.getByRole('button', { name: 'Undo today’s check-in for Aptitude practice' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('levels up and changes rank at 2,700 XP', async () => {
