@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
 import { chooseAdd } from '../../test/addMenu.js'
-import { showWholeDay } from '../../test/dashboard.js'
+import { openDashboardTab, showWholeDay } from '../../test/dashboard.js'
 
 // Friday 11 December 2026, 09:00
 pinToday()
@@ -45,15 +45,6 @@ describe('dashboard (Phase 2)', () => {
     fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Finalise case slides' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
     expect(await within(card('Your day')).findByRole('checkbox', { name: 'Mark “Finalise case slides” as done' })).toBeTruthy()
-  })
-
-  it('shows upcoming exams and events under Coming up', async () => {
-    await renderDashboard()
-    const comingUp = card('Coming up')
-    const quiz = within(comingUp).getByText('Business Analytics quiz').closest('li')
-    expect(within(quiz).getByLabelText('Exam')).toBeTruthy()
-    expect(quiz.textContent).toMatch(/Tue/)
-    expect(within(comingUp).getByText('Guest lecture: Careers in fintech')).toBeTruthy()
   })
 
   it('puts today’s timed exams on the schedule and in the summary', async () => {
@@ -144,17 +135,20 @@ describe('dashboard (Phase 3c)', () => {
 
   it('shows the week’s XP and stats, and counts today’s XP as it’s earned', async () => {
     await renderDashboard()
-    const week = card('This week')
-    const chart = within(week).getByRole('img', { name: /^XP earned per day over the last 7 days/ })
-    const todayXp = () => Number(chart.getAttribute('aria-label').match(/Fri (\d+) XP$/)[1])
+    await openDashboardTab('This week')
+    const week = () => card('This week')
+    const chart = () => within(week()).getByRole('img', { name: /^XP earned per day over the last 7 days/ })
+    const todayXp = () => Number(chart().getAttribute('aria-label').match(/Fri (\d+) XP$/)[1])
     const before = todayXp()
     for (const label of ['Tasks finished', 'Days with XP', /^Best day · \w{3}$/, 'Daily average']) {
-      expect(within(week).getByText(label)).toBeTruthy()
+      expect(within(week()).getByText(label)).toBeTruthy()
     }
-    expect(within(week).queryByText(/Habit check-ins|Best streak|Goals/)).toBeNull()
+    expect(within(week()).queryByText(/Habit check-ins|Best streak|Goals/)).toBeNull()
 
+    await openDashboardTab('Your day')
     showWholeDay()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mark “Call home” as done' }))
+    await openDashboardTab('This week')
     await waitFor(() => expect(todayXp()).toBe(before + 10))
   })
 
@@ -178,5 +172,115 @@ describe('dashboard (Phase 3c)', () => {
     // Dialogs opened from the card keep the app's own theme.
     chooseAdd('Task')
     expect(today.contains(screen.getByRole('dialog', { name: 'Add task' }))).toBe(false)
+  })
+})
+
+describe('dashboard tabs on phones and tablets', () => {
+  const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent)
+  const selectedTab = () => screen.getByRole('tab', { selected: true }).textContent
+  const panel = () => screen.getByRole('tabpanel')
+  const swipe = (fromX, toX) => {
+    fireEvent.touchStart(panel(), { touches: [{ clientX: fromX, clientY: 300 }] })
+    fireEvent.touchEnd(panel(), { changedTouches: [{ clientX: toX, clientY: 310 }] })
+  }
+
+  it('shows one card at a time under the Today card, Your day first', async () => {
+    const { router } = await renderDashboard()
+    expect(screen.getByRole('tablist', { name: 'Dashboard sections' })).toBeTruthy()
+    expect(tabs()).toEqual(['Your day', 'Cart Compass', 'This week'])
+    expect(selectedTab()).toBe('Your day')
+    expect(within(panel()).getByRole('heading', { level: 2, name: 'Your day' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Cart Compass' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'This week' })).toBeNull()
+
+    await openDashboardTab('Cart Compass')
+    expect(within(panel()).getByRole('heading', { level: 2, name: 'Cart Compass' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Your day' })).toBeNull()
+    expect(panel().getAttribute('aria-labelledby')).toBe(screen.getByRole('tab', { name: 'Cart Compass' }).id)
+    expect(router.state.location.search).toBe('?tab=cart')
+
+    // Back to the first tab leaves a clean address.
+    await openDashboardTab('Your day')
+    expect(router.state.location.search).toBe('')
+  })
+
+  it('opens the tab named in the address, so a refresh keeps it', async () => {
+    renderApp('/?tab=week')
+    expect(await screen.findByRole('heading', { level: 2, name: 'This week' })).toBeTruthy()
+    expect(selectedTab()).toBe('This week')
+  })
+
+  it('falls back to Your day for an unknown tab in the address', async () => {
+    renderApp('/?tab=nonsense')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Your day' })).toBeTruthy()
+    expect(selectedTab()).toBe('Your day')
+  })
+
+  it('moves between tabs with the arrow keys, Home and End', async () => {
+    await renderDashboard()
+    const list = screen.getByRole('tablist')
+    screen.getByRole('tab', { name: 'Your day' }).focus()
+    expect(screen.getByRole('tab', { name: 'Your day' }).tabIndex).toBe(0)
+    expect(screen.getByRole('tab', { name: 'This week' }).tabIndex).toBe(-1)
+
+    fireEvent.keyDown(list, { key: 'ArrowRight' })
+    expect(await screen.findByRole('tab', { name: 'Cart Compass', selected: true })).toBe(document.activeElement)
+    fireEvent.keyDown(list, { key: 'End' })
+    expect(await screen.findByRole('tab', { name: 'This week', selected: true })).toBe(document.activeElement)
+    fireEvent.keyDown(list, { key: 'ArrowRight' }) // already the last one
+    fireEvent.keyDown(list, { key: 'ArrowLeft' })
+    expect(await screen.findByRole('tab', { name: 'Cart Compass', selected: true })).toBe(document.activeElement)
+    fireEvent.keyDown(list, { key: 'Home' })
+    expect(await screen.findByRole('tab', { name: 'Your day', selected: true })).toBe(document.activeElement)
+  })
+
+  it('moves to the next or previous card with a sideways swipe', async () => {
+    await renderDashboard()
+    swipe(300, 100) // left: next
+    expect(await screen.findByRole('heading', { level: 2, name: 'Cart Compass' })).toBeTruthy()
+    swipe(300, 100)
+    expect(await screen.findByRole('heading', { level: 2, name: 'This week' })).toBeTruthy()
+    swipe(300, 100) // already the last one
+    swipe(100, 300) // right: previous
+    expect(await screen.findByRole('heading', { level: 2, name: 'Cart Compass' })).toBeTruthy()
+    swipe(100, 300)
+    swipe(100, 300) // already the first one
+    expect(await screen.findByRole('heading', { level: 2, name: 'Your day' })).toBeTruthy()
+  })
+
+  it('never swipes away a form that is open', async () => {
+    await renderDashboard()
+    await openDashboardTab('Cart Compass')
+    fireEvent.click(within(card('Cart Compass')).getByRole('button', { name: 'Add item' }))
+    expect(screen.getByRole('dialog', { name: 'Add to Cart Compass' })).toBeTruthy()
+
+    swipe(300, 100)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(selectedTab()).toBe('Cart Compass')
+    expect(screen.getByRole('dialog', { name: 'Add to Cart Compass' })).toBeTruthy()
+  })
+})
+
+describe('dashboard on desktops', () => {
+  const originalMatchMedia = window.matchMedia
+  beforeEach(() => {
+    window.matchMedia = (query) => ({
+      matches: query.includes('min-width'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })
+  })
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
+  it('shows every card at once, with no tabs', async () => {
+    await renderDashboard()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    for (const name of ['Your day', 'Cart Compass', 'This week']) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeTruthy()
+    }
+    expect(screen.queryByRole('heading', { level: 2, name: 'Coming up' })).toBeNull()
   })
 })

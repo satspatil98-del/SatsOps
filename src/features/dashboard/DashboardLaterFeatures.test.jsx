@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
+import { openDashboardTab } from '../../test/dashboard.js'
 
 // The dashboard's parts for the Habit Tracker, Goals and Achievements stay hidden until those areas
 // are built. These tests switch them on, so they keep working for the day they ship.
@@ -53,6 +54,7 @@ describe('dashboard, once habits, goals and achievements are built', () => {
 
   it('shows habit stats and goals for the week, and links the level to Achievements', async () => {
     await renderDashboard()
+    await openDashboardTab('This week')
     const week = card('This week')
     for (const label of ['Tasks finished', 'Habit check-ins', 'Best streak', 'Daily average']) {
       expect(within(week).getByText(label)).toBeTruthy()

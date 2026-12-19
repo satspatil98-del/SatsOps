@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { NAV_ITEMS } from './config/navigation.js'
 import { STORAGE_KEY } from './services/storage.js'
-import { showWholeDay } from './test/dashboard.js'
+import { openDashboardTab, showWholeDay } from './test/dashboard.js'
 import { renderApp } from './test/renderApp.jsx'
 
 const levelCard = () => screen.getByRole('region', { name: /^Level \d+$/ })
@@ -52,7 +52,8 @@ describe('navigation', () => {
 describe('dashboard', () => {
   it('renders every widget with sample data', async () => {
     await renderDashboard()
-    for (const name of ['Your day', 'Coming up', 'Cart Compass', 'This week']) {
+    for (const name of ['Your day', 'Cart Compass', 'This week']) {
+      await openDashboardTab(name)
       expect(screen.getByRole('heading', { level: 2, name })).toBeTruthy()
     }
     expect(screen.getByRole('img', { name: /^Today \d+% done/ })).toBeTruthy()

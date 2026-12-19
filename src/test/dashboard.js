@@ -11,3 +11,13 @@ export function showWholeDay() {
   const earlier = screen.queryByRole('button', { name: /^Earlier today/ })
   if (earlier?.getAttribute('aria-expanded') === 'false') fireEvent.click(earlier)
 }
+
+/**
+ * Tests get the phone layout, where the dashboard shows one card at a time
+ * under tabs. Open the tab with this name (Your day, Cart Compass or This
+ * week) and wait until it shows.
+ */
+export async function openDashboardTab(name) {
+  fireEvent.click(screen.getByRole('tab', { name }))
+  await screen.findByRole('tab', { name, selected: true })
+}

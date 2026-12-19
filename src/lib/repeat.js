@@ -154,15 +154,6 @@ export function getTasksOnDate(tasks, dateKey, today) {
   return result
 }
 
-/** One-time tasks unchanged, and each repeating task's next open occurrence after today (for "Coming up"). */
-export function getTasksWithNextOccurrence(tasks, today) {
-  return tasks.flatMap((task) => {
-    if (!isSeries(task)) return [task]
-    const next = getNextOpenOccurrenceDate(task, today)
-    return next ? [toOccurrence(task, next, today)] : []
-  })
-}
-
 /**
  * The Tasks page list: one-time tasks unchanged; each repeating task once as
  * its current occurrence (today's or a carried-over one while open, otherwise

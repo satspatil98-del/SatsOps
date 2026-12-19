@@ -1,38 +1,45 @@
 import { isFeatureAvailable } from '../../config/navigation.js'
+import { useMediaQuery } from '../../hooks/useMediaQuery.js'
 import { usePageTitle } from '../../hooks/usePageTitle.js'
 import { CartCompassCard } from './components/CartCompassCard.jsx'
-import { ComingUpCard } from './components/ComingUpCard.jsx'
+import { DashboardTabs } from './components/DashboardTabs.jsx'
 import { HabitsCard } from './components/HabitsCard.jsx'
 import { ThisWeekCard } from './components/ThisWeekCard.jsx'
 import { TodayHero } from './components/TodayHero.jsx'
 import { YourDayCard } from './components/YourDayCard.jsx'
+import { DESKTOP_QUERY } from './dashboardTabs.js'
 
 /**
- * Most important first: today at a glance (progress and level), then two
- * columns on desktops. The left is today: your day (what's next, ticked off in
- * place), habits (once the Habit Tracker is built) and the week's progress
- * below them. The right is what's ahead: coming up and Cart Compass (the
- * shopping list). On phones and tablets the week's progress closes the page.
+ * Desktops show every card: today on the left (your day, then habits once the
+ * Habit Tracker is built) beside Cart Compass (the shopping list), and the
+ * week's progress underneath at full width.
+ */
+function DashboardGrid() {
+  return (
+    <div className="grid grid-cols-12 gap-5">
+      <div className="col-span-7 flex flex-col gap-5">
+        <YourDayCard className="flex-1" />
+        {isFeatureAvailable('habits') && <HabitsCard />}
+      </div>
+      <CartCompassCard className="col-span-5" />
+      <ThisWeekCard className="col-span-12" />
+    </div>
+  )
+}
+
+/**
+ * Most important first: today at a glance (progress and level). Below it,
+ * desktops show every card; phones and tablets show one card at a time under
+ * mini tabs, so the page doesn't need a long scroll.
  */
 export function DashboardPage() {
   usePageTitle('Dashboard')
+  const isDesktop = useMediaQuery(DESKTOP_QUERY)
 
   return (
     <div className="space-y-4 lg:space-y-5">
       <TodayHero />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12 lg:gap-5">
-        {/* Today: your day, then habits. */}
-        <div className="flex flex-col gap-4 md:col-span-2 lg:col-span-7 lg:gap-5">
-          <YourDayCard className="lg:flex-1" />
-          {isFeatureAvailable('habits') && <HabitsCard />}
-        </div>
-        {/* Ahead: dates and shopping, side by side on tablets, stacked beside "today" and the week on desktops. */}
-        <div className="grid grid-cols-1 gap-4 md:col-span-2 md:grid-cols-2 lg:col-span-5 lg:row-span-2 lg:flex lg:flex-col lg:gap-5">
-          <ComingUpCard />
-          <CartCompassCard className="lg:flex-1" />
-        </div>
-        <ThisWeekCard className="md:col-span-2 lg:col-span-7" />
-      </div>
+      {isDesktop ? <DashboardGrid /> : <DashboardTabs />}
     </div>
   )
 }

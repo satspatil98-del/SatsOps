@@ -1,5 +1,5 @@
 import { toDateKey } from './dates.js'
-import { getTasksOnDate, getTasksWithNextOccurrence, validateRepeatInput } from './repeat.js'
+import { getTasksOnDate, validateRepeatInput } from './repeat.js'
 
 /** Task priority levels: 1 = most urgent. */
 export const PRIORITIES = Object.freeze({
@@ -61,13 +61,6 @@ export function getTaskStats(tasks) {
     remainingMinutes,
     progress: tasks.length === 0 ? 0 : completed / tasks.length,
   }
-}
-
-/** Open tasks due after today, up to and including `horizonKey`, soonest first. A repeating task shows its next one only. */
-export function getUpcomingTasks(tasks, todayKey, horizonKey) {
-  return getTasksWithNextOccurrence(tasks, todayKey)
-    .filter((task) => !isTaskDone(task) && task.dueDate > todayKey && task.dueDate <= horizonKey)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.priority - b.priority)
 }
 
 // ------------------------------------------------------------- Phase 2

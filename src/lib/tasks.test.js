@@ -4,7 +4,6 @@ import {
   getCategories,
   getTaskStats,
   getTasksForToday,
-  getUpcomingTasks,
   groupTasksByDue,
   isOverdue,
   TITLE_MAX_LENGTH,
@@ -49,10 +48,6 @@ describe('task selectors', () => {
       progress: 0.25,
     })
     expect(getTaskStats([]).progress).toBe(0)
-  })
-
-  it('finds upcoming tasks within a horizon', () => {
-    expect(getUpcomingTasks(tasks, TODAY, '2026-12-18').map((item) => item.id)).toEqual(['tomorrow'])
   })
 })
 

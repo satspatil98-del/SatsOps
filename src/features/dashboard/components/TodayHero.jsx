@@ -39,8 +39,8 @@ function LegendRow({ dotClass, label, value }) {
   return (
     <li className="flex items-center gap-2.5">
       <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full', dotClass)} />
-      <span className="text-ink-muted">{label}</span>
-      <span className="ml-auto pl-3 font-semibold text-ink tabular">{value}</span>
+      <span className="min-w-0 truncate text-ink-muted">{label}</span>
+      <span className="ml-auto pl-3 font-semibold whitespace-nowrap text-ink tabular">{value}</span>
     </li>
   )
 }
@@ -50,8 +50,8 @@ function IconRow({ icon: Icon, iconClass, label, value, className }) {
   return (
     <li className={cn('flex items-center gap-2.5', className)}>
       <Icon size={14} aria-hidden="true" className={cn('-ml-0.5 shrink-0', iconClass)} />
-      <span className="text-ink-muted">{label}</span>
-      <span className="ml-auto pl-3 font-semibold text-ink tabular">{value}</span>
+      <span className="min-w-0 truncate text-ink-muted">{label}</span>
+      <span className="ml-auto pl-3 font-semibold whitespace-nowrap text-ink tabular">{value}</span>
     </li>
   )
 }

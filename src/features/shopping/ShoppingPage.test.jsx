@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createEmptyData } from '../../data/seed.js'
 import { pinToday } from '../../test/fakeToday.js'
 import { renderApp } from '../../test/renderApp.jsx'
+import { openDashboardTab } from '../../test/dashboard.js'
 
 // Friday 11 December 2026, 09:00. The sample list (data/seed.js):
 // High: formal shoes ₹3,499 (need by Wed) and a charger ₹2,199 = ₹5,698
@@ -178,6 +179,7 @@ describe('Cart Compass on the dashboard', () => {
   it('shows what the list will cost and what to buy next, ticked off in place', async () => {
     renderApp('/')
     await screen.findByRole('heading', { level: 1 })
+    await openDashboardTab('Cart Compass')
     expect(within(card()).getByText('₹12,593')).toBeTruthy()
     expect(within(card()).getByText('₹5,698')).toBeTruthy()
     const next = within(card()).getAllByRole('listitem').filter((item) => item.querySelector('input'))
@@ -196,6 +198,7 @@ describe('Cart Compass on the dashboard', () => {
   it('adds an item from the card and links to the full list', async () => {
     renderApp('/')
     await screen.findByRole('heading', { level: 1 })
+    await openDashboardTab('Cart Compass')
     fireEvent.click(within(card()).getByRole('button', { name: 'Add item' }))
     const form = within(dialog('Add to Cart Compass'))
     fireEvent.change(form.getByLabelText('Item'), { target: { value: 'Umbrella' } })

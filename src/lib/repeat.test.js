@@ -11,7 +11,7 @@ import {
   occursOn,
   toOccurrence,
 } from './repeat.js'
-import { getTasksForToday, getUpcomingTasks, groupTasksByDue } from './tasks.js'
+import { getTasksForToday, groupTasksByDue } from './tasks.js'
 
 // Mon 14 Dec 2026 is a Monday.
 const series = (repeat, extra = {}) => ({
@@ -116,11 +116,6 @@ describe('next occurrences, the Tasks page and the calendar', () => {
     const doneEarly = onMondays({ completions: { '2026-12-21': '2026-12-19T10:00:00.000Z' } })
     expect(getNextOpenOccurrenceDate(onMondays(), '2026-12-14')).toBe('2026-12-21')
     expect(getNextOpenOccurrenceDate(doneEarly, '2026-12-14')).toBe('2026-12-28')
-  })
-
-  it('Coming up shows only the next one, even for a daily task', () => {
-    const upcoming = getUpcomingTasks([daily(), onMondays({ id: 'weekly' })], '2026-12-15', '2026-12-22')
-    expect(upcoming.map((task) => `${task.id} ${task.dueDate}`)).toEqual(['report 2026-12-16', 'weekly 2026-12-21'])
   })
 
   it('the Tasks page lists it once as its current occurrence, plus the ones done', () => {
