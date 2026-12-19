@@ -162,11 +162,13 @@ satsops/
 ├── eslint.config.js
 ├── CLAUDE.md · PROJECT_CONTEXT.md · README.md
 ├── .github/workflows/deploy.yml  # Lint + test + build, then publish to GitHub Pages
-├── docs/screenshots/             # Reference screenshots of the current UI
+├── docs/screenshots/             # Older reference screenshots (the README uses docs/play/)
+├── docs/brand/                   # The logo (the user's design): satsops-mark.png and satsops-logo.png, the masters every icon is drawn from
 ├── docs/accounts-setup.md        # Supabase + Google sign-in setup, step by step
 ├── supabase/schema.sql           # profiles + feedback tables and their Row-Level Security
 ├── public/
-│   ├── favicon.svg
+│   ├── favicon.png               # The logo's mark, 64 px (browser tab, public pages)
+│   ├── icons/                    # Installed-app icons (192, 512, maskable 512, Apple 180), from docs/brand/
 │   ├── og-image.png              # 1200×630 link-preview card (WhatsApp, LinkedIn …)
 │   ├── privacy.html              # Privacy policy (static; Google needs it to publish the sign-in)
 │   ├── samples/                  # exam-email.png ("Try a sample email") and
@@ -508,6 +510,15 @@ Requested by the user before 3c: a link to share with friends that asks them to 
   - **Drifting aurora** behind every page (`SkyBackdrop`): three soft lights in the period's colours that drift slowly, over the existing gradients and grain.
   - All motion (clouds, stars, aurora) runs only when the device allows motion. Pure CSS and SVG, no images and no new packages. 333 tests; main bundle 184 KB gzipped.
 
+### The user's logo (19 Dec 2026)
+The user designed SatsOps' logo (an S that climbs into an arrow, with calendar rings at the top and a clock in the lower loop, in a coral-to-blue gradient, with the wordmark "Sats" dark and "Ops" indigo) and asked for it in place of the orbit mark.
+- **Masters:** the mark and the whole logo cut out of the user's picture with a clean transparent edge (the clock face kept solid white so it reads on dark screens): `docs/brand/satsops-mark.png` and `docs/brand/satsops-logo.png`. Every size below is drawn from the mark.
+- **In the app:** `BrandMark` shows the mark (`src/assets/satsops-mark.png`, 32 px tall) beside the wordmark, now bold, in the phone top bar, the menu, the narrow tablet menu, the loading screen and the sign-in screens. The wordmark stays in Inter (no new font).
+- **Browser and installed app:** `favicon.png` (the tab and the privacy and delete-account pages); the installed-app icons are the mark on white (a rounded tile for "any", full-bleed with the mark inside the safe circle for maskable and Apple). The link-preview picture (`og-image.png`) shows the new logo.
+- **Google Play:** the Android app's launcher icons, round icons and splash, the 512 px store icon and a new light feature graphic use the logo; the seven phone screenshots were taken again, so the top bar shows it.
+- **Copy:** the page description, the link preview and the web manifest no longer mention habits (not built yet); they list classes, exams, tasks, shopping and spending.
+- **Quality checks:** 628 tests. Checked in Chromium at 390 (light and dark), 820 and 1440 (light and dark) and on the privacy page: the logo loads everywhere, no sideways scroll, no errors.
+
 ### Photos of dark-mode emails (19 Dec 2026)
 Reported by the user with a screenshot: a phone screenshot of a placement email in dark mode (white text on black, a raised "th" in "19th December") found nothing ("We couldn’t find any classes or dates in this photo").
 - **Why:** the photo reader looks for dark ink on light paper. On a black page it took the background for ink and found a "table" in it, and the whole-page reader's border eraser (which paints long dark runs white) painted over the background between the letters, so the text that came out was nonsense.
@@ -695,3 +706,4 @@ Reported by the user: an exam added in one browser did not appear in another bro
 | 2026-12-19 | **Burn Rate** (requested and approved by the user): a spending diary. Type `chai 25` and press Enter to note a spend for today; a page with today's, the week's and the month's totals, a Top 10 by name with the biggest burn called out, and every spend day by day, month by month; a 4th dashboard tab. Synced with the account, no XP, no schema change. Privacy policy and Play Data safety (purchase history) updated. Also fixed the Today card pushing 320 px phones sideways. 616 tests; checked in Chromium at six widths, light and dark. |
 | 2026-12-19 | Fix, reported by the user with a screenshot: a **dark-mode email screenshot** (white text on black) found nothing. The photo reader now turns light-on-dark pages round before reading and enlarges small text; the email reader names hosted events ("X will conduct a Y" → "X Y"), reads a raised "th" read as a mark, ignores the status-bar clock, folds a same-day "Reporting time" into the event and turns "Fill in form (Deadline: …)" into a task. The screenshot now gives the talk (with its date, time and venue) and the nomination form; earlier photos read exactly as before. 628 tests; checked in Chromium at 390px. |
 | 2026-12-19 | Before sharing the link, at the user's request (only the owner may change the app; others only use and install it): a `LICENSE` that says **all rights reserved, not open source** (use and install only, no copying or reuse without written permission), and the README brought up to date (current features and screenshots, no Habits or Coming up, a Licence section). Only the owner can push, and only pushes to `main` publish (`deploy.yml`). The repository stays public because GitHub Pages on a free account needs a public repository. |
+| 2026-12-19 | **New logo** (the user's own design): an S that climbs into an arrow, with calendar rings and a clock. Used in the app's top bar and menu, the browser tab, the installed-app icons, the link preview, and the Google Play icon, banner and screenshots; masters in `docs/brand/`. The page description, link preview and web manifest stop mentioning habits. 628 tests; checked in Chromium at 390, 820 and 1440, light and dark. |
