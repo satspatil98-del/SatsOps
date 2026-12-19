@@ -1,36 +1,32 @@
 # SatsOps
 
-A personalised lifestyle-planning app for students, working professionals and freelancers. It brings fixed schedules, tasks, habits and goals into one daily plan, and adds a restrained XP and levelling system that rewards follow-through.
+A personalised lifestyle-planning app for students, working professionals and freelancers. It brings fixed schedules, tasks, shopping and spending into one daily plan, and adds a restrained XP and levelling system that rewards follow-through.
 
-**Live app:** https://satspatil98-del.github.io/SatsOps/ (share this link with friends; once sign-in is switched on, each person signs in with Google and gets their own planner)
+**Live app:** https://satspatil98-del.github.io/SatsOps/ (share this link: each person signs in with Google, gets their own planner, and can install SatsOps like an app from Settings → Install the app).
 
-![Dashboard](docs/screenshots/dashboard-desktop.png)
+<p>
+  <img src="docs/play/1-dashboard.png" alt="Dashboard" width="200">
+  <img src="docs/play/4-tasks.png" alt="Tasks" width="200">
+  <img src="docs/play/5-cart-compass.png" alt="Cart Compass" width="200">
+  <img src="docs/play/7-burn-rate.png" alt="Burn Rate" width="200">
+</p>
 
-## Status
+## What it does
 
-**Phases 1 and 2 are complete, and Phase 3 is under way:** the app shell and interactive dashboard, light and dark themes, a responsive layout, and now:
+- **Home screen:** a **Today** card with a living sky for the hour, today's progress ring, commitments and free time left, and your level and XP. Below it, mini tabs on phones (swipe between them) and every card at once on a computer: **Your day**, **Cart Compass**, **This week** and **Burn Rate**.
+- **Tasks:** create, edit and prioritise (P1–P4), search and filter, and repeat them every day, every weekday, on chosen days or monthly. Ticking one off earns XP.
+- **My Schedule:** day, week and month views of classes, exams, events and planned tasks, with the free time in between.
+- **Fixed Timetable:** your weekly classes and commitments, with a first and last day, and one-off exams and events with countdowns.
+- **Add from a photo or a file:** a screenshot of an email or notice (light or dark mode), a photo of a printed timetable, or a PDF, Excel, Word or CSV file. Everything is read in your browser and never uploaded; nothing is saved until you check it.
+- **Cart Compass:** a shopping list by priority, with totals and what you bought this week.
+- **Burn Rate:** type `chai 25` to note a spend; see today's, this week's and this month's totals and a Top 10 of where your money goes.
+- **Accounts and sync:** Google sign-in; every account starts from zero and syncs between your devices. Send feedback from the menu; delete your account any time from Settings.
 
-- **Dashboard (new look):** four blocks instead of nine. **Today** shows your progress as two rings (tasks and habits) with your level and XP; **Your day** lists what's on now and next, with tasks to tick off; then **Habits**, **Coming up** and **This week**. The Today card shows a living sky for the hour (the sun or moon where it really is, drifting clouds, stars at night), and soft coloured light drifts behind every page.
-- **Tasks:** create, edit, delete, prioritise (P1–P4), search and filter, grouped by due date. Completing a task earns XP; deleting it takes the XP back.
-- **One Add menu, three ways in:** on the Dashboard, My Schedule, Tasks and Fixed Timetable, choose **Add** and type an item in, take it **from a photo**, or take it **from a file**.
-  - **From a photo:** a screenshot of an email or notice, or a photo of a printed timetable. Try **Try a sample email**.
-  - **From a file (new):** a PDF (typed or scanned), Excel, Word or CSV file. Weekly timetables become recurring classes; exam dates become exams, with optional revision tasks. Try **Try a sample timetable**.
-  - **Update by re-uploading:** upload the newer version of a timetable and SatsOps shows what is new, what changed ("Was: Fri 2:00 pm"), what is already saved and what was dropped. Nothing is saved until you confirm.
-  - Everything is read in your browser; your files are never uploaded.
-- **Fixed Timetable:** your weekly classes and commitments, plus one-off exams and events with countdowns. Both feed the dashboard's schedule.
-- **Sign in with Google (early preview):** the shared link asks for a Google account, then a short setup (name, what you do, course or role, your day's hours) and whether to start empty or with sample data. Each account's planner is kept separately on the device; syncing between devices comes later.
-- **Send feedback:** a 1–5 rating and a comment, from the sidebar or Settings, straight to the project owner.
-- **My Schedule:** a calendar with day, week and month views. Classes, exams, events and planned tasks are colour-coded, free time between them is shown ("1h 55m free"), and the next exam counts down. Swipe between days on a phone, or use T, ←, → and D, W, M on a keyboard. Tap anything to edit it.
-
-![Sign in with Google](docs/screenshots/sign-in-desktop.png)
-
-![My Schedule: week view](docs/screenshots/schedule-week-desktop.png)
-
-![The Add menu](docs/screenshots/add-menu.png)
-
-![Add from a file: reviewing a timetable upload](docs/screenshots/add-from-file-review.png)
-
-![Add from photo: review step](docs/screenshots/add-from-photo-review.png)
+<p>
+  <img src="docs/play/2-your-day.png" alt="Your day" width="200">
+  <img src="docs/play/3-week.png" alt="This week" width="200">
+  <img src="docs/play/6-day-dark.png" alt="My Schedule in dark mode" width="200">
+</p>
 
 See [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) for the vision, the decisions and the roadmap, and [`CLAUDE.md`](CLAUDE.md) for the development conventions.
 
@@ -51,7 +47,7 @@ npm run dev        # http://localhost:5173
 | `npm run lint` | Run ESLint |
 | `npm test` | Run the Vitest suite |
 
-Data is stored in your browser's `localStorage`. To start over, use **Settings → Reset sample data**.
+Data is stored in your browser's `localStorage` (and, when signed in, synced to your account). Without sign-in switched on, the local build starts with a sample week; to start over, use **Settings → Reset sample data**.
 
 Without Supabase settings the app runs without sign-in, as above. To switch on Google sign-in and feedback, follow [`docs/accounts-setup.md`](docs/accounts-setup.md) (about 15 minutes; Supabase free plan and Google Cloud).
 
@@ -63,4 +59,8 @@ Every push to `main` runs lint and tests in GitHub Actions and, if they pass, pu
 
 ## Tech stack
 
-React 19 · Vite 8 · Tailwind CSS 4 · React Router 8 · lucide-react · tesseract.js (in-browser OCR) · pdfjs-dist · Supabase (Google sign-in, feedback) · Vitest + Testing Library
+React 19 · Vite 8 · Tailwind CSS 4 · React Router 8 · lucide-react · tesseract.js (in-browser OCR) · pdfjs-dist · Supabase (Google sign-in, sync, feedback) · Vitest + Testing Library
+
+## Licence
+
+**All rights reserved.** SatsOps is not open source: you may use the app and install it, but you may not copy, change, publish or reuse its code without the owner's written permission. See [`LICENSE`](LICENSE). Only the owner can change the code or publish updates.
