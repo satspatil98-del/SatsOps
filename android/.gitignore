@@ -1,0 +1,13 @@
+# Build output and machine-specific settings
+build/
+.gradle/
+local.properties
+*.aab
+*.apk
+*.idsig
+
+# The Play upload key and its password must never be committed
+*.keystore
+*.jks
+*.p12
+*password*

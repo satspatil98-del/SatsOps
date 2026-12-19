@@ -1,0 +1,52 @@
+{
+  "packageId": "com.satsops.app",
+  "host": "satspatil98-del.github.io",
+  "name": "SatsOps",
+  "launcherName": "SatsOps",
+  "display": "standalone",
+  "themeColor": "#4F46E5",
+  "themeColorDark": "#4F46E5",
+  "navigationColor": "#F7F7F8",
+  "navigationColorDark": "#0B0B0D",
+  "navigationDividerColor": "#E4E4E7",
+  "navigationDividerColorDark": "#27272A",
+  "backgroundColor": "#F7F7F8",
+  "enableNotifications": false,
+  "startUrl": "/SatsOps/",
+  "iconUrl": "https://satspatil98-del.github.io/SatsOps/icons/icon-512.png",
+  "maskableIconUrl": "https://satspatil98-del.github.io/SatsOps/icons/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./satsops-upload.keystore",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://satspatil98-del.github.io/SatsOps/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://satspatil98-del.github.io/SatsOps/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [
+    {
+      "name": "upload key",
+      "value": "F8:F8:79:CA:9B:87:57:B9:7C:B8:C2:8D:19:0C:32:82:CF:19:5E:E3:B1:0D:11:BE:2D:0B:69:AE:B8:57:A1:6A"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}
