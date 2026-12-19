@@ -3,6 +3,7 @@ import {
   formatCountdown,
   getFixedEventStart,
   getFixedEventStatus,
+  getStopDay,
   groupFixedEventsByDay,
   isFixedEventActiveOn,
   splitEventsByDate,
@@ -85,6 +86,38 @@ describe('first and last day of a weekly commitment', () => {
     expect(getFixedEventStatus(gym, TODAY)).toBe('upcoming')
     expect(getFixedEventStatus(gym, '2026-12-14')).toBe('active')
     expect(getFixedEventStatus(gym, '2027-02-01')).toBe('ended')
+  })
+
+  describe('stopping it from today keeps the sessions that have happened', () => {
+    const gym = { ...GYM_ITEM, startTime: '18:00', endTime: '20:00', validFrom: '2026-12-07' }
+    const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute)
+
+    it('keeps up to yesterday when today’s session hasn’t started', () => {
+      expect(getStopDay(gym, at(19, 14, 38))).toBe('2026-12-18') // Sat 19 Dec, gym at 6 pm
+      expect(getStopDay(gym, at(21, 9))).toBe('2026-12-20') // a Monday: no gym today
+    })
+
+    it('keeps today when today’s session has already started', () => {
+      expect(getStopDay(gym, at(19, 18))).toBe('2026-12-19')
+      expect(getStopDay(gym, at(19, 21, 15))).toBe('2026-12-19')
+    })
+
+    it('has nothing to keep before the first session', () => {
+      expect(getStopDay(gym, at(9, 10))).toBeNull() // Wed 9 Dec: first Saturday not reached
+      expect(getStopDay({ ...gym, validFrom: '2026-12-19' }, at(19, 10))).toBeNull() // starts today, later on
+      expect(getStopDay({ ...gym, validFrom: '2026-12-19' }, at(19, 18, 30))).toBe('2026-12-19')
+    })
+
+    it('has nothing to do for one that starts later or has ended', () => {
+      expect(getStopDay({ ...gym, validFrom: '2026-12-26' }, at(19, 10))).toBeNull()
+      expect(getStopDay({ ...gym, validTo: '2026-12-12' }, at(19, 10))).toBeNull()
+    })
+
+    it('uses the day it was added when it has no first day, and stops one with nothing known', () => {
+      const old = { ...gym, validFrom: null, createdAt: at(12, 8).toISOString() }
+      expect(getStopDay(old, at(19, 10))).toBe('2026-12-18') // Sat 12 Dec happened
+      expect(getStopDay({ ...gym, validFrom: null }, at(19, 10))).toBe('2026-12-18')
+    })
   })
 })
 

@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
-import { Info, Trash2 } from 'lucide-react'
+import { CalendarOff, Info, Trash2 } from 'lucide-react'
 import { Button } from '../ui/Button.jsx'
 import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog.jsx'
 import { Field, SelectInput, TextInput } from '../ui/FormControls.jsx'
 import { DayPicker } from './DayPicker.jsx'
 import { formatShortDate } from '../../lib/dates.js'
-import { FIXED_EVENT_CATEGORIES, getFixedEventStart, validateFixedEventInput } from '../../lib/timetable.js'
+import { FIXED_EVENT_CATEGORIES, getFixedEventStart, getStopDay, validateFixedEventInput } from '../../lib/timetable.js'
+import { useNow } from '../../hooks/useNow.js'
 import { useAppActions, useToday } from '../../state/hooks.js'
 
 /** Add or edit a recurring weekly commitment. A new one starts on `defaultStartDate` (today if not given). */
@@ -23,8 +24,9 @@ export function FixedEventDialog({ isOpen, onClose, fixedEvent = null, defaultSt
 }
 
 function FixedEventForm({ fixedEvent, defaultStartDate, onClose }) {
-  const { addFixedEvent, editFixedEvent, removeFixedEvent } = useAppActions()
+  const { addFixedEvent, editFixedEvent, stopFixedEvent, removeFixedEvent } = useAppActions()
   const today = useToday()
+  const now = useNow()
   const formId = useId()
   const fieldId = (name) => `${formId}-${name}`
   const [form, setForm] = useState(() => ({
@@ -40,6 +42,8 @@ function FixedEventForm({ fixedEvent, defaultStartDate, onClose }) {
   }))
   // Saved before the form had a first day (or imported): say which day it is showing from.
   const guessedStart = fixedEvent && !fixedEvent.validFrom ? getFixedEventStart(fixedEvent) : null
+  // One with sessions behind it can be stopped instead of removed, so they stay on the calendar.
+  const canStop = Boolean(fixedEvent && getStopDay(fixedEvent, now))
   const [errors, setErrors] = useState({})
   const [isSaving, setIsSaving] = useState(false)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
@@ -55,6 +59,13 @@ function FixedEventForm({ fixedEvent, defaultStartDate, onClose }) {
     const saved = fixedEvent ? await editFixedEvent(fixedEvent.id, result.values) : await addFixedEvent(result.values)
     setIsSaving(false)
     if (saved) onClose()
+  }
+
+  const handleStop = async () => {
+    setIsSaving(true)
+    const stopped = await stopFixedEvent(fixedEvent.id)
+    setIsSaving(false)
+    if (stopped) onClose()
   }
 
   const handleDelete = async () => {
@@ -124,23 +135,47 @@ function FixedEventForm({ fixedEvent, defaultStartDate, onClose }) {
           <TextInput id={fieldId('location')} value={form.location} onChange={update('location')} placeholder="e.g. Room 204" maxLength={80} />
         </Field>
 
-        {isConfirmingDelete && (
-          <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-[13px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-            Remove “{fixedEvent.title}” from every week of your timetable?
-          </div>
-        )}
+        {isConfirmingDelete &&
+          (canStop ? (
+            <div role="alert" className="rounded-lg border border-line bg-surface-muted px-3.5 py-3 text-[13px] text-ink-muted">
+              <p className="font-medium text-ink">Stop “{fixedEvent.title}” from today, or remove it completely?</p>
+              <p className="mt-1">
+                <span className="font-medium text-ink">Stop from today</span> keeps the sessions you’ve had on your calendar and takes off the ones still to come.{' '}
+                <span className="font-medium text-ink">Remove completely</span> takes it off every week, past ones too.
+              </p>
+            </div>
+          ) : (
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-[13px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+              Remove “{fixedEvent.title}” from every week of your timetable?
+            </div>
+          ))}
       </DialogBody>
       <DialogFooter className={fixedEvent ? 'justify-between' : undefined}>
         {fixedEvent &&
           (isConfirmingDelete ? (
-            <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => setIsConfirmingDelete(false)}>
-                Keep it
-              </Button>
-              <Button variant="danger" icon={Trash2} onClick={handleDelete} disabled={isSaving}>
-                Remove
-              </Button>
-            </div>
+            canStop ? (
+              // Phones: full-width buttons, Stop on top. Wider: Keep it · Remove completely · Stop from today.
+              <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button variant="ghost" onClick={() => setIsConfirmingDelete(false)} className="max-sm:w-full">
+                  Keep it
+                </Button>
+                <Button variant="ghost" icon={Trash2} onClick={handleDelete} disabled={isSaving} className="text-rose-600 hover:text-rose-700 max-sm:w-full dark:text-rose-400">
+                  Remove completely
+                </Button>
+                <Button variant="primary" icon={CalendarOff} onClick={handleStop} disabled={isSaving} className="max-sm:w-full">
+                  Stop from today
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={() => setIsConfirmingDelete(false)}>
+                  Keep it
+                </Button>
+                <Button variant="danger" icon={Trash2} onClick={handleDelete} disabled={isSaving}>
+                  Remove
+                </Button>
+              </div>
+            )
           ) : (
             <Button variant="ghost" icon={Trash2} onClick={() => setIsConfirmingDelete(true)} className="text-rose-600 hover:text-rose-700 dark:text-rose-400">
               Remove

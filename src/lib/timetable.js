@@ -1,4 +1,4 @@
-import { diffInDays, isDateKey, timeToMinutes, toDateKey } from './dates.js'
+import { addDays, diffInDays, getDayOfWeek, isDateKey, minutesSinceMidnight, timeToMinutes, toDateKey } from './dates.js'
 
 /** Week starting Monday, as used in Indian academic and office timetables. 0 = Sunday. */
 export const WEEK_DAYS = Object.freeze([
@@ -71,6 +71,29 @@ export function getFixedEventStatus(fixedEvent, todayKey) {
   if (start && start > todayKey) return 'upcoming'
   if (fixedEvent.validTo && fixedEvent.validTo < todayKey) return 'ended'
   return 'active'
+}
+
+/**
+ * The last day to keep when a weekly commitment is stopped at `now`, so the
+ * sessions that have happened stay on the calendar and the ones still to come
+ * go: today if one of today's sessions has already started, otherwise
+ * yesterday. Null when there is nothing to keep (it starts later, has already
+ * ended, or no session has taken place yet): then it can only be removed.
+ */
+export function getStopDay(fixedEvent, now) {
+  const today = toDateKey(now)
+  if (getFixedEventStatus(fixedEvent, today) !== 'active') return null
+  const hasStartedToday = fixedEvent.daysOfWeek.includes(now.getDay()) && timeToMinutes(fixedEvent.startTime) <= minutesSinceMidnight(now)
+  const lastDay = hasStartedToday ? today : addDays(today, -1)
+  const start = getFixedEventStart(fixedEvent)
+  if (!start) return lastDay
+  if (start > lastDay) return null
+  // A session on one of the days from the first day to the last day kept (a week covers every weekday).
+  const span = Math.min(diffInDays(start, lastDay), 6)
+  for (let offset = 0; offset <= span; offset += 1) {
+    if (fixedEvent.daysOfWeek.includes(getDayOfWeek(addDays(lastDay, -offset)))) return lastDay
+  }
+  return null
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
-import { CalendarPlus, CircleCheck, Coins, Crown, Eraser, FileText, Flame, RotateCcw, ScanText, ShoppingBag, ShoppingCart, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { CalendarOff, CalendarPlus, CircleCheck, Coins, Crown, Eraser, FileText, Flame, RotateCcw, ScanText, ShoppingBag, ShoppingCart, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import { useToast } from '../components/ui/toast/useToast.js'
 import { buildRevisionDates } from '../lib/capture.js'
 import { addDays, diffInDays, formatTime } from '../lib/dates.js'
@@ -14,6 +14,7 @@ import {
 import { CURRENCIES } from '../lib/money.js'
 import { getCurrentStreak } from '../lib/streaks.js'
 import { isTaskDone } from '../lib/tasks.js'
+import { getStopDay } from '../lib/timetable.js'
 import { clearAllData, loadAppData, resetToSampleData, watchPlannerChanges } from '../services/appDataService.js'
 import { setHabitCheckIn } from '../services/habitsService.js'
 import {
@@ -247,6 +248,21 @@ export function AppDataProvider({ children }) {
         const event = await updateFixedEventRecord(id, values)
         upserted('fixedEvents', event)
         notify({ title: 'Timetable updated', description: event.title, tone: 'success', icon: CalendarPlus })
+        return event
+      }),
+    [notify, runExclusive],
+  )
+
+  // Stop from today: set its last day so the sessions that happened stay on the calendar.
+  const stopFixedEvent = useCallback(
+    (id) =>
+      runExclusive(`fixed:${id}`, async () => {
+        const current = stateRef.current.fixedEvents.find((item) => item.id === id)
+        const lastDay = current ? getStopDay(current, new Date()) : null
+        if (!lastDay) return null
+        const event = await updateFixedEventRecord(id, { validTo: lastDay })
+        upserted('fixedEvents', event)
+        notify({ title: 'Stopped from today', description: `${event.title}: past weeks stay on your calendar`, tone: 'success', icon: CalendarOff })
         return event
       }),
     [notify, runExclusive],
@@ -546,6 +562,7 @@ export function AppDataProvider({ children }) {
       toggleHabitCheckIn,
       addFixedEvent,
       editFixedEvent,
+      stopFixedEvent,
       removeFixedEvent,
       addEvent,
       editEvent,
@@ -568,6 +585,7 @@ export function AppDataProvider({ children }) {
       toggleHabitCheckIn,
       addFixedEvent,
       editFixedEvent,
+      stopFixedEvent,
       removeFixedEvent,
       addEvent,
       editEvent,

@@ -95,9 +95,47 @@ describe('Fixed Timetable page', () => {
 
     fireEvent.click(blocks(/^Football practice/)[0])
     fireEvent.click(within(dialog('Edit class or commitment')).getByRole('button', { name: 'Remove' }))
-    expect(within(dialog('Edit class or commitment')).getByRole('alert').textContent).toMatch(/every week/)
-    fireEvent.click(within(dialog('Edit class or commitment')).getByRole('button', { name: 'Remove' }))
+    expect(within(dialog('Edit class or commitment')).getByRole('alert').textContent).toMatch(/takes it off every week, past ones too/)
+    fireEvent.click(within(dialog('Edit class or commitment')).getByRole('button', { name: 'Remove completely' }))
     await waitFor(() => expect(blocks(/^Football practice/)).toHaveLength(0))
+  })
+
+  it('stops a class from today, keeping its past weeks on the calendar', async () => {
+    const { router } = await renderTimetable()
+    fireEvent.click(blocks(/^Football practice/)[0])
+    fireEvent.click(within(dialog('Edit class or commitment')).getByRole('button', { name: 'Remove' }))
+    expect(within(dialog('Edit class or commitment')).getByRole('alert').textContent).toMatch(/keeps the sessions you’ve had on your calendar/)
+    fireEvent.click(within(dialog('Edit class or commitment')).getByRole('button', { name: 'Stop from today' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit class or commitment' })).toBeNull())
+    expect(await screen.findByText('Stopped from today')).toBeTruthy()
+    // Friday 11 Dec, no football today: it ended yesterday, and it no longer counts towards the week.
+    expect(blocks(/^Football practice, .*Ended 10 Dec 2026/).length).toBeGreaterThan(0)
+    expect(within(weeklyCard()).getByText('14 blocks a week')).toBeTruthy()
+
+    const football = (name) => within(screen.getByRole('region', { name })).queryAllByRole('button', { name: /^Football practice/ })
+    await router.navigate('/schedule?view=day&date=2026-12-05')
+    expect(await screen.findByRole('region', { name: 'Saturday 5 December' })).toBeTruthy()
+    expect(football('Saturday 5 December')).toHaveLength(1)
+    await router.navigate('/schedule?view=day&date=2026-12-12')
+    expect(await screen.findByRole('region', { name: 'Saturday 12 December' })).toBeTruthy()
+    expect(football('Saturday 12 December')).toHaveLength(0)
+  })
+
+  it('a class that hasn’t had a session yet can only be removed', async () => {
+    await renderTimetable()
+    chooseAdd('Class')
+    const form = dialog('Add class or commitment')
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Yoga' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Sunday' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'Add to timetable' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add class or commitment' })).toBeNull())
+
+    fireEvent.click(blocks(/^Yoga/)[0])
+    fireEvent.click(within(dialog('Edit class or commitment')).getByRole('button', { name: 'Remove' }))
+    expect(within(dialog('Edit class or commitment')).getByRole('alert').textContent).toMatch(/from every week of your timetable\?/)
+    expect(within(dialog('Edit class or commitment')).queryByRole('button', { name: 'Stop from today' })).toBeNull()
+    fireEvent.click(within(dialog('Edit class or commitment')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(blocks(/^Yoga/)).toHaveLength(0))
   })
 
   it('adds an exam, then deletes it', async () => {
