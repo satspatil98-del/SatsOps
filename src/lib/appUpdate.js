@@ -28,12 +28,17 @@ export function isNewerBuild(runningBuild, liveBuild) {
   return Boolean(runningBuild && liveBuild) && runningBuild !== 'dev' && liveBuild !== 'dev' && runningBuild !== liveBuild
 }
 
+/** Moments when switching to a new version can't interrupt anything. */
+const SAFE_MOMENTS = new Set(['opened', 'returned', 'navigated', 'hidden'])
+
 /**
- * Whether to switch to a waiting update now by reloading. Only at a moment
- * nothing can be lost: the page is out of sight ('hidden') or the person just
- * opened another page ('navigated'), with no form or dialog open. Only once per
- * version, so a page the browser still serves from its cache can't reload in a loop.
+ * Whether to switch to a newer version now by reloading. Only at a moment
+ * nothing can be interrupted: the app was just opened ('opened') or brought
+ * back into view ('returned'), the person opened another page ('navigated'),
+ * or the app went out of sight ('hidden'); never while they are using a page
+ * ('in-use') or have a form or dialog open. Only once per version, so a page
+ * the browser still serves from its cache can't reload in a loop.
  */
 export function shouldReloadForUpdate({ moment, hasOpenDialog, alreadyTried }) {
-  return (moment === 'hidden' || moment === 'navigated') && !hasOpenDialog && !alreadyTried
+  return SAFE_MOMENTS.has(moment) && !hasOpenDialog && !alreadyTried
 }

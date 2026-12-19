@@ -35,14 +35,17 @@ describe('isNewerBuild', () => {
 describe('shouldReloadForUpdate', () => {
   const safe = { hasOpenDialog: false, alreadyTried: false }
 
-  it('reloads when the page is out of sight or another page was opened', () => {
-    expect(shouldReloadForUpdate({ moment: 'hidden', ...safe })).toBe(true)
+  it('reloads when the app is opened or brought back, another page is opened, or the app goes out of sight', () => {
+    expect(shouldReloadForUpdate({ moment: 'opened', ...safe })).toBe(true)
+    expect(shouldReloadForUpdate({ moment: 'returned', ...safe })).toBe(true)
     expect(shouldReloadForUpdate({ moment: 'navigated', ...safe })).toBe(true)
+    expect(shouldReloadForUpdate({ moment: 'hidden', ...safe })).toBe(true)
   })
 
   it('never while a form is open, never in the middle of using a page, and only once per version', () => {
     expect(shouldReloadForUpdate({ moment: 'hidden', hasOpenDialog: true, alreadyTried: false })).toBe(false)
-    expect(shouldReloadForUpdate({ moment: 'checked', ...safe })).toBe(false)
+    expect(shouldReloadForUpdate({ moment: 'opened', hasOpenDialog: true, alreadyTried: false })).toBe(false)
+    expect(shouldReloadForUpdate({ moment: 'in-use', ...safe })).toBe(false)
     expect(shouldReloadForUpdate({ moment: 'navigated', hasOpenDialog: false, alreadyTried: true })).toBe(false)
   })
 })
