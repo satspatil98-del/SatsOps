@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { estimateSkew, flattenShading, localMeans, toInkMask, toLuminance } from './imageInk.js'
+import {
+  estimateSkew,
+  flattenShading,
+  invertPixels,
+  isLightOnDark,
+  localMeans,
+  textLineHeight,
+  toInkMask,
+  toLuminance,
+} from './imageInk.js'
 
 /** An RGBA image from a function of (x, y) → grey level. */
 function image(width, height, greyAt) {
@@ -94,5 +103,56 @@ describe('estimateSkew on a large page', () => {
       }
     }
     expect(Math.abs(estimateSkew(mask, width, height) + 1.1)).toBeLessThanOrEqual(0.15)
+  })
+})
+
+describe('isLightOnDark', () => {
+  const width = 120
+  const height = 60
+  // Lines of "text" (strokes every 4 pixels, 8 pixels tall) on a plain background.
+  const isText = (x, y) => y % 15 < 8 && x % 4 === 1
+  const page = (background, text) => toLuminance(image(width, height, (x, y) => (isText(x, y) ? text : background)), width, height)
+
+  it('spots light text on a dark background, as in a dark-mode screenshot', () => {
+    expect(isLightOnDark(page(8, 235))).toBe(true)
+    expect(isLightOnDark(page(40, 200))).toBe(true)
+  })
+
+  it('leaves dark text on paper alone, even in a dim photo', () => {
+    expect(isLightOnDark(page(250, 20))).toBe(false)
+    expect(isLightOnDark(page(95, 25))).toBe(false)
+  })
+
+  it('leaves a dark page with nothing on it alone', () => {
+    expect(isLightOnDark(page(10, 10))).toBe(false)
+  })
+})
+
+describe('invertPixels', () => {
+  it('swaps light and dark and keeps transparency', () => {
+    const pixels = new Uint8ClampedArray([0, 100, 255, 255, 20, 20, 20, 0])
+    invertPixels(pixels)
+    expect([...pixels]).toEqual([255, 155, 0, 255, 235, 235, 235, 0])
+  })
+})
+
+describe('textLineHeight', () => {
+  const width = 200
+  const height = 120
+  const mask = (isInk) => {
+    const values = new Uint8Array(width * height)
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) values[y * width + x] = isInk(x, y) ? 1 : 0
+    return values
+  }
+
+  it('measures the usual height of a line of text', () => {
+    // Six lines 12 pixels tall, 8 pixels apart, one of them a short heading 6 pixels tall.
+    const lines = mask((x, y) => x % 3 === 0 && (y < 6 || (y >= 20 && y % 20 < 12)))
+    expect(textLineHeight(lines, width, height)).toBe(12)
+  })
+
+  it('ignores specks of noise and says 0 when there is no text', () => {
+    expect(textLineHeight(mask((x, y) => x === 7 && y % 10 === 0), width, height)).toBe(0)
+    expect(textLineHeight(mask(() => false), width, height)).toBe(0)
   })
 })

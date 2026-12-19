@@ -6,16 +6,31 @@
 
 import { diagnosePhoto, PhotoError } from '../lib/photoFile.js'
 import { removeRuledLines } from '../lib/ruledLines.js'
-import { estimateSkew, flattenShading, localMeans, toInkMask, toLuminance } from '../lib/imageInk.js'
+import {
+  estimateSkew,
+  flattenShading,
+  invertPixels,
+  isLightOnDark,
+  localMeans,
+  textLineHeight,
+  toInkMask,
+  toLuminance,
+} from '../lib/imageInk.js'
 import { findInk, findTableGrid, isOnlyRule, median } from '../lib/tableGrid.js'
 
 const MAX_SIDE = 2400
 const SMALL_SIDE = 1200
+/** Small text is enlarged up to this many times, and the page to at most this many pixels. */
+const MAX_TEXT_SCALE = 3
+const MAX_PAGE_PIXELS = 8_000_000
 
 let workerPromise = null
 let reportProgress = null
 
 const assetUrl = (path) => new URL(`${import.meta.env.BASE_URL}ocr/${path}`, window.location.href).href
+
+/** Line height (in pixels) that text recognition reads best. */
+const TARGET_LINE = 40
 
 const STAGE_RANGES = {
   'loading tesseract core': [0, 0.15],
@@ -87,13 +102,17 @@ async function openImage(file) {
   throw diagnosePhoto(head)
 }
 
-/** The image on a white canvas, scaled by `scale` and turned by `degrees` (clockwise) about its centre. */
-function drawOnCanvas(photo, scale, degrees = 0) {
+/**
+ * The image on a canvas, scaled by `scale` and turned by `degrees` (clockwise)
+ * about its centre. Transparency and the corners a turn uncovers are filled
+ * with `background`.
+ */
+function drawOnCanvas(photo, scale, degrees = 0, background = '#fff') {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(photo.width * scale))
   canvas.height = Math.max(1, Math.round(photo.height * scale))
   const context = canvas.getContext('2d', { willReadFrequently: true })
-  context.fillStyle = '#fff' // flatten transparency onto white
+  context.fillStyle = background
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.imageSmoothingQuality = 'high'
   if (degrees) {
@@ -106,15 +125,50 @@ function drawOnCanvas(photo, scale, degrees = 0) {
   return { canvas, context }
 }
 
-/** Scale the image so text is a comfortable size for OCR (upscale small screenshots, shrink huge photos). */
+/**
+ * The photo drawn as dark text on a light page. Light text on a dark background
+ * (a dark-mode screenshot) is turned round, because every later step looks for
+ * dark ink: erasing table borders would otherwise paint over the background
+ * between the letters. Pass `isDark` to reuse an earlier decision.
+ */
+function drawPage(photo, scale, degrees = 0, isDark = null) {
+  // A dark page's corners are filled black, so they turn white with the rest of it.
+  const drawn = drawOnCanvas(photo, scale, degrees, isDark ? '#000' : '#fff')
+  const { canvas, context } = drawn
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+  const dark = isDark ?? isLightOnDark(toLuminance(pixels.data, canvas.width, canvas.height))
+  if (dark) {
+    invertPixels(pixels.data)
+    context.putImageData(pixels, 0, 0)
+  }
+  return { ...drawn, pixels, isDark: dark }
+}
+
+/** How many times larger to draw a page so its text is a comfortable size for OCR. */
+function textScale(pixels, width, height) {
+  const luminance = toLuminance(pixels.data, width, height)
+  const lineHeight = textLineHeight(toInkMask(luminance, localMeans(luminance, width, height), width, height), width, height)
+  if (!lineHeight) return 1
+  const wanted = Math.min(MAX_TEXT_SCALE, TARGET_LINE / lineHeight)
+  const roomFor = Math.sqrt(MAX_PAGE_PIXELS / (width * height))
+  return Math.max(1, Math.min(wanted, roomFor))
+}
+
+/**
+ * Get the image ready for OCR: dark text on a light page, at a size where the
+ * text reads well (small text, as in a phone screenshot saved smaller, is
+ * enlarged; huge photos are shrunk), with table borders erased.
+ */
 async function prepareImage(file) {
   const photo = await openImage(file)
   const longest = Math.max(photo.width, photo.height)
   const scale = longest > MAX_SIDE ? MAX_SIDE / longest : longest < SMALL_SIDE ? 2 : 1
-  const { canvas, context } = drawOnCanvas(photo, scale)
+  let page = drawPage(photo, scale)
+  const enlarge = textScale(page.pixels, page.canvas.width, page.canvas.height)
+  if (enlarge >= 1.5) page = drawPage(photo, scale * enlarge, 0, page.isDark)
   photo.release()
+  const { canvas, context, pixels } = page
   // Table borders make OCR skip whole rows; erase them first.
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
   if (removeRuledLines(pixels.data, canvas.width, canvas.height) > 0) context.putImageData(pixels, 0, 0)
   return canvas
 }
@@ -163,8 +217,6 @@ export async function recognizeImage(file, { onProgress, withLayout = false } = 
   }
 }
 
-/** Line height (in pixels) that text recognition reads best. */
-const TARGET_LINE = 40
 const MAX_TABLE_SCALE = 4
 const MAX_SHEET_SIDE = 16000
 const SHEET_MARGIN = 24
@@ -195,7 +247,7 @@ export async function recognizeTable(file, { onProgress } = {}) {
   const photo = await openImage(file)
   const longest = Math.max(photo.width, photo.height)
   const photoScale = longest > MAX_SIDE ? MAX_SIDE / longest : 1
-  let { canvas, context } = drawOnCanvas(photo, photoScale)
+  let { canvas, context, isDark } = drawPage(photo, photoScale)
   const { width, height } = canvas
   const look = () => {
     const pixels = context.getImageData(0, 0, width, height)
@@ -207,7 +259,7 @@ export async function recognizeTable(file, { onProgress } = {}) {
   // A photo of a page is rarely straight: turn it level so ruled lines run along pixel rows.
   const skew = estimateSkew(page.mask, width, height)
   if (Math.abs(skew) >= 0.2) {
-    ;({ canvas, context } = drawOnCanvas(photo, photoScale, -skew))
+    ;({ canvas, context } = drawPage(photo, photoScale, -skew, isDark))
     page = look()
   }
   photo.release()

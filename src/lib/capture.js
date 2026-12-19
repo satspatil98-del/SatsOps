@@ -52,28 +52,47 @@ const TIME_RANGE = new RegExp(
 const TIME_12H = new RegExp(`\\b(\\d{1,2})(?:[:.](\\d{2}))?\\s*${MERIDIEM}(?![a-z])`, 'i')
 const TIME_24H = /\b([01]?\d|2[0-3]):([0-5]\d)\b/
 
-const LABELLED_LOCATION = /\b(?:venue|location|place)\s*[:-]\s*([^,.;|]+?)(?=\s+(?:time|date|on|from|between|reporting)\b|[,.;|]|$)/i
+// The value ends at the next "Label:" ("Venue: 312 Dress code: …") or a bracket, as well as at punctuation.
+const LABELLED_LOCATION = /\b(?:venue|location|place)\s*[:-]\s*([^,.;|()]+?)(?=\s+(?:time|date|on|from|between|reporting)\b|\s+[a-z][\w-]*(?:\s+[a-z][\w-]*)?\s*:|[,.;|()]|$)/i
 const LOCATION = /\b((?:examination|exam|seminar|lecture|main)\s+hall\s*(?:no\.?\s*)?[a-z0-9]{0,3}\b|hall\s*(?:no\.?\s*)?[a-z0-9]{1,3}\b|room\s*(?:no\.?\s*)?[a-z]?-?\d{1,4}[a-z]?\b|(?:computer\s+)?lab(?:oratory)?\s*(?:no\.?\s*)?\d{1,3}\b|auditorium|conference room\s*\w*|zoom|google meet|ms teams|microsoft teams)/i
 
 const EXAM_WORDS = /\b(mid[\s-]?term|end[\s-]?term|final|internal|semester|unit)?\s*(exam(?:ination)?s?|test|quiz|viva(?:[\s-]voce)?)\b/i
 const DEADLINE_WORDS = /\b(submit|submission|deadline|due|last date|hand in|upload)\b/i
-const EVENT_WORDS = /\b(meeting|interview|session|webinar|workshop|seminar|presentation|lecture|class|ceremony|fest|orientation|call|briefing|event)\b/i
+const EVENT_WORDS = /\b(meeting|interview|session|webinar|workshop|seminar|presentation|lecture|class|ceremony|fest|orientation|call|briefing|event|talk|ppt|conclave|summit|panel|hackathon|competition|convocation|appointment|rehearsal|drive|fair)\b/i
 const PLACEMENT_WORDS = /\b(placement|interview|recruit|recruitment|internship|ppo|company|hr round|aptitude|gd|group discussion)\b/i
 const HEADER_LINE = /^\s*(sent|received|on .+ wrote)\s*[:]/i
 const DATE_HEADER_LINE = /^\s*date\s*:/i
 const RELATIVE_AGE = /\(\d+\s+(?:days?|hours?|minutes?)\s+ago\)/i
 const HEADER_NOISE = /^\s*(from|to|cc|bcc)\s*:/i
 const SUBJECT_LINE = /^\s*(?:subject|subj|re)\s*:\s*(.+)$/i
+/** A phone's status bar at the top of a screenshot: the clock, then icons read as stray marks ("9:41 © ul @"). */
+const STATUS_BAR = /^\s*\d{1,2}[:.]\d{2}(?!\s*(?:a\.?\s?m|p\.?\s?m)\b)((?:\s+\S{1,6}){0,8})\s*$/i
 
-const FILLER = [
+function isStatusBar(line) {
+  const match = line.match(STATUS_BAR)
+  return Boolean(match) && (!match[1].trim() || /[^\p{L}\p{N}\s]/u.test(match[1]))
+}
+/** A line that adds a detail to an item ("Reporting time: …"), not an item of its own. */
+const DETAIL_LINE = /^\s*(?:reporting|report(?:ing)?\s+(?:time|at|by)|arrival|entry|gates?\s+open|time|timings?|venue)\b[^:]{0,15}:/i
+/** A raised "th" read as a mark ("19™", "19\"", "19!\"") before a month. */
+const RAISED_ORDINAL = new RegExp(`\\b(\\d{1,2})\\s?(?:[!"'*^°º™%]{1,3}\\s*(?:st|nd|rd|th)?|\\s(?:st|nd|rd|th))\\s*(?=${MONTH})`, 'gi')
+
+/** Greetings and "please note" openings. */
+const OPENING_FILLER = [
   /\b(dear (students|all|team|sir|madam|candidates?)[,!]?)/gi,
   /\b(this is to (inform|notify|remind) (you|all( students)?)( that)?)/gi,
   /\b(please (note|be informed|be advised)( that)?)/gi,
   /\b(kindly note( that)?)/gi,
   /\b(you are (requested|required|informed) to)/gi,
+]
+const FILLER = [
+  ...OPENING_FILLER,
   /\b(will be (held|conducted|scheduled)|is (scheduled|planned)|has been (scheduled|rescheduled))\b/gi,
   /\b(on|from|at|by|before|between|in)\s*$/gi,
+  /\s+(?:is|are|will be)\s*$/gi,
 ]
+/** Labels of a notice's other details ("Dress code: …"): a title ends where one starts. */
+const OTHER_DETAIL = /\s(?:dress\s+code|reporting(?:\s+time)?|contact|note|nb|instructions?|eligibility|duration|mode|agenda|speakers?|attendance|rsvp|fees?|batch|carry|bring|requirements?|(?:registration|nomination|meeting|joining)\s+link)\s*:/i
 
 // ----------------------------------------------------------------- helpers
 
@@ -91,6 +110,7 @@ function normaliseText(raw) {
     .replace(/\u00a0/g, ' ')
     .replace(/[ \t]+/g, ' ')
     .replace(/\r/g, '')
+    .replace(RAISED_ORDINAL, '$1 ')
 }
 
 /** Replace a matched range with spaces so later patterns ignore it. */
@@ -112,6 +132,7 @@ function capitaliseFirst(text) {
 
 function tidy(text) {
   return text
+    .replace(/\(\s*[,.;:]*\s*\)/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/^[\s,.;:–—-]+|[\s,.;:–—-]+$/g, '')
@@ -283,10 +304,32 @@ export function findLocation(text) {
 
 /** Exam, task or event, from the words used. */
 export function detectType(text) {
+  return findTypeWord(text) ?? 'task'
+}
+
+function findTypeWord(text) {
   if (EXAM_WORDS.test(text)) return 'exam'
   if (DEADLINE_WORDS.test(text)) return 'task'
   if (EVENT_WORDS.test(text)) return 'event'
-  return 'task'
+  return null
+}
+
+/**
+ * The sentence or bracket a date sits in: "A talk on 19 December (deadline to
+ * sign up: 18 December)" is an event on the 19th and a deadline on the 18th.
+ */
+function clauseAround(text, index, length) {
+  const boundary = /[.;!?](?=\s|$)|[()]/g
+  let start = 0
+  let end = text.length
+  for (const match of text.matchAll(boundary)) {
+    if (match.index < index) start = match.index + 1
+    else if (match.index >= index + length) {
+      end = match.index
+      break
+    }
+  }
+  return text.slice(start, end)
 }
 
 /** "mid-term exam", "quiz", "viva" … from the exam keyword match. */
@@ -299,7 +342,7 @@ export function examLabel(text) {
 }
 
 const CAPITALISED_WORD = /^(?:[A-Z][A-Za-z&'-]*|&|and|of|for|in|II|III|IV|[A-Z]{2,})$/
-const STOP_WORDS = new Set(['The', 'This', 'Dear', 'Please', 'Kindly', 'All', 'Your', 'Our', 'Students', 'Exam', 'Examination', 'Test', 'Quiz', 'Date', 'Time', 'Venue', 'Subject', 'Reminder', 'Important', 'Notice', 'Mid-term', 'End-term', 'Final'])
+const STOP_WORDS = new Set(['The', 'This', 'Dear', 'Please', 'Kindly', 'All', 'Your', 'Our', 'Students', 'Exam', 'Examination', 'Test', 'Quiz', 'Date', 'Time', 'Venue', 'Subject', 'Reminder', 'Important', 'Notice', 'Mid-term', 'End-term', 'Final', 'We', 'I', 'You', 'They', 'It', 'He', 'She'])
 
 /** Consecutive capitalised words (a course or company name) starting at a word index. */
 function collectName(words, startIndex, direction = 1) {
@@ -331,9 +374,9 @@ function findCourseName(text) {
   return collectName(before, before.length - 1, -1)
 }
 
-function stripFiller(text) {
+function stripFiller(text, patterns = FILLER) {
   let result = text
-  for (const pattern of FILLER) result = result.replace(pattern, ' ')
+  for (const pattern of patterns) result = result.replace(pattern, ' ')
   return tidy(result)
 }
 
@@ -365,6 +408,50 @@ const PASSIVE_TASK = new RegExp(
   'i',
 )
 
+const HOST_VERB = '(?:conduct|hold|host|organi[sz]e|arrange|run)'
+/** "Northwind will conduct a Guest Talk on …" */
+const WILL_HOST = new RegExp(
+  `\\b(?:will|shall|is going to|is set to)\\s+${HOST_VERB}\\s+(?:a|an|the|its|their|our|his|her)?\\s*(.{3,60}?)(?=\\s+(?:on|at|for|in|from|between|with|via|today|tomorrow)\\b|[,.;(]|\\s*$)`,
+  'i',
+)
+/** "A Guest Talk will be conducted by Northwind on …" */
+const HOSTED_BY = /^(?:a|an|the)?\s*(.{3,60}?)\s+(?:will|shall)\s+be\s+(?:conducted|held|hosted|organi[sz]ed|arranged|run)\s+by\s+(.{2,40}?)(?=\s+(?:on|at|in|from|for|between)\b|[,.;(]|\s*$)/i
+
+/** The event and who runs it, from a sentence like "X will conduct a Y" or "A Y will be held by X". */
+function findHostedEvent(text) {
+  const active = text.match(WILL_HOST)
+  if (active) {
+    const before = text.slice(0, active.index).trim().split(/\s+/).filter(Boolean)
+    return joinHost(collectName(before, before.length - 1, -1), tidy(active[1]))
+  }
+  const passive = text.match(HOSTED_BY)
+  if (passive) return joinHost(collectName(tidy(passive[2]).split(/\s+/), 0), tidy(passive[1]))
+  return ''
+}
+
+function joinHost(host, name) {
+  if (!name) return ''
+  if (!host || name.toLowerCase().includes(host.toLowerCase())) return capitaliseFirst(name)
+  return `${host} ${name}`
+}
+
+/** A form to fill in: "Fill in form", "fill the form", "complete the form". */
+const FILL_FORM = /^(?:please\s+)?(?:fill(?:\s+(?:in|out|up))?|complete)\s+(?:the\s+|this\s+)?form$/i
+
+/**
+ * A labelled line ("Nomination Link: Fill in form") as a to-do: "Fill in the
+ * nomination form". Other labels keep their words: "Registration: Pay the fee".
+ */
+function labelledTask(text) {
+  const match = text.match(/^([A-Za-z][A-Za-z ]{1,30}?)\s*:\s*(.+)$/)
+  if (!match) return ''
+  const label = tidy(match[1].replace(/\s+(?:link|url|form|details)$/i, ''))
+  const value = tidy(match[2])
+  if (!label || !value) return ''
+  if (FILL_FORM.test(value)) return `Fill in the ${label.toLowerCase()} form`
+  return `${capitaliseFirst(label)}: ${value}`
+}
+
 function buildTitle({ type, segmentText, maskedText, subject, header }) {
   if (type === 'exam') {
     const course = findCourseName(segmentText) || findCourseName(`${header} ${segmentText}`)
@@ -374,6 +461,11 @@ function buildTitle({ type, segmentText, maskedText, subject, header }) {
     if (rowName && rowName.length <= 50 && /^[A-Z]/.test(rowName)) return `${rowName} ${label}`
     if (subject) return capitaliseFirst(cleanSubject(subject))
     return capitaliseFirst(label)
+  }
+
+  if (type === 'event') {
+    const hosted = findHostedEvent(stripFiller(maskedText, OPENING_FILLER))
+    if (hosted) return truncateWords(hosted)
   }
 
   if (type === 'task') {
@@ -386,6 +478,8 @@ function buildTitle({ type, segmentText, maskedText, subject, header }) {
       const object = tidy(passive[1]).replace(/^[A-Z](?=[a-z]*\s+[a-z])/, (letter) => letter.toLowerCase())
       return `${PARTICIPLE_TO_VERB[passive[2].toLowerCase().replace(/\s+/g, ' ')]} ${object}`
     }
+    const labelled = !subject && labelledTask(stripFiller(maskedText))
+    if (labelled) return truncateWords(labelled)
   }
 
   if (subject) return truncateWords(capitaliseFirst(cleanSubject(subject)))
@@ -506,6 +600,11 @@ function segmentText(lines) {
  */
 export function extractItems(rawText, { today, occupationType = 'student' }) {
   const allLines = normaliseText(rawText ?? '').split('\n')
+  // A screenshot's status bar ("9:34 …") is not a time for any item.
+  const firstLine = allLines.findIndex((line) => line.trim() !== '')
+  if (firstLine !== -1 && isStatusBar(allLines[firstLine]) && !findExplicitDates(allLines[firstLine], today).length) {
+    allLines[firstLine] = ''
+  }
   const referenceKey = findReferenceDate(allLines, today)
   const subjectLine = allLines.map((line) => line.match(SUBJECT_LINE)).find(Boolean)
   const subject = subjectLine ? subjectLine[1].trim() : ''
@@ -525,9 +624,18 @@ export function extractItems(rawText, { today, occupationType = 'student' }) {
     if (!dates.length) continue
 
     const [date] = dates
+    // "Reporting time: 19 December, 10:30" adds to the item already found for that day.
+    if (DETAIL_LINE.test(segment.text) && items.some((item) => item.date === date.dateKey)) continue
     let maskedText = segment.text
     for (const found of [...explicit, ...findRelativeDates(segment.text, referenceKey)]) {
       maskedText = mask(maskedText, found.index, found.length)
+    }
+    // A bracket about another date ("(sign up by 16 December)") is not part of this item's name.
+    for (const bracket of segment.text.matchAll(/\([^()]*\)/g)) {
+      const holdsDate = date.index >= bracket.index && date.index < bracket.index + bracket[0].length
+      if (!holdsDate && (findExplicitDates(bracket[0], referenceKey).length || DEADLINE_WORDS.test(bracket[0]))) {
+        maskedText = mask(maskedText, bracket.index, bracket[0].length)
+      }
     }
     // Also hide weekday names next to explicit dates ("Friday, 18 December").
     maskedText = maskedText.replace(new RegExp(`\\b(${WEEKDAYS.join('|')}|mon|tue|wed|thu|fri|sat|sun)\\b,?`, 'gi'), ' ')
@@ -540,13 +648,20 @@ export function extractItems(rawText, { today, occupationType = 'student' }) {
     const location = findLocation(segment.text)
     const locationMatch = location && titleSource.toLowerCase().indexOf(location.toLowerCase())
     if (location && locationMatch >= 0) titleSource = mask(titleSource, locationMatch, location.length)
-    titleSource = titleSource.replace(/\b(?:date|time|venue|location|place|day)\s*[:-]/gi, ' ').replace(/\bat\s+$/i, '')
+    const otherDetail = titleSource.search(OTHER_DETAIL)
+    if (otherDetail > 0) titleSource = titleSource.slice(0, otherDetail)
+    titleSource = titleSource
+      .replace(/\b(?:date|time|venue|location|place|day|deadline|due date|last date)\s*[:-]/gi, ' ')
+      .replace(/\bat\s+$/i, '')
 
     // "Exam Hall A" is a place, not a sign that the item is an exam.
     const placeAt = location ? segment.text.toLowerCase().indexOf(location.toLowerCase()) : -1
     const textWithoutPlace = placeAt >= 0 ? mask(segment.text, placeAt, location.length) : segment.text
     const contextText = `${segment.header} ${textWithoutPlace}`
-    const type = detectType(contextText)
+    // The words next to the date decide first; then the rest of the segment and its header.
+    const clause = clauseAround(segment.text, date.index, date.length)
+    const clauseAt = placeAt >= 0 ? clause.toLowerCase().indexOf(location.toLowerCase()) : -1
+    const type = findTypeWord(clauseAt >= 0 ? mask(clause, clauseAt, location.length) : clause) ?? detectType(contextText)
     const onlyItem = segments.filter((candidate) => findExplicitDates(candidate.text, referenceKey).length || findRelativeDates(candidate.text, referenceKey).length).length === 1
     const title = buildTitle({
       type,

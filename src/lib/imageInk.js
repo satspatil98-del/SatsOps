@@ -127,3 +127,68 @@ export function flattenShading(pixels, luminance, means, width, height) {
     pixels[offset + 3] = 255
   }
 }
+
+/** What stands out from the page differs from it by at least this much. */
+const STANDS_OUT = 60
+
+/**
+ * Whether the page is light text on a dark background (a dark-mode screenshot,
+ * a blackboard). The background is the most common brightness; the text is
+ * what stands out from it. A dim photo of paper is dark too, but its text is
+ * darker still, so it is left alone.
+ */
+export function isLightOnDark(luminance) {
+  const histogram = new Uint32Array(256)
+  for (const value of luminance) histogram[value] += 1
+  let seen = 0
+  let background = 0
+  while (background < 255 && seen + histogram[background] <= luminance.length / 2) {
+    seen += histogram[background]
+    background += 1
+  }
+  if (background >= 128) return false
+  let lighter = 0
+  let darker = 0
+  for (let value = 0; value < 256; value += 1) {
+    if (value > background + STANDS_OUT) lighter += histogram[value]
+    else if (value < background - STANDS_OUT) darker += histogram[value]
+  }
+  return lighter >= luminance.length * 0.002 && lighter > darker * 2
+}
+
+/** Swap light and dark, in place (RGBA; transparency is kept). */
+export function invertPixels(pixels) {
+  for (let offset = 0; offset < pixels.length; offset += 4) {
+    pixels[offset] = 255 - pixels[offset]
+    pixels[offset + 1] = 255 - pixels[offset + 1]
+    pixels[offset + 2] = 255 - pixels[offset + 2]
+  }
+}
+
+/**
+ * The usual height of a line of text, in pixels: the median height of the
+ * bands of pixel rows that have ink in them. 0 when there is no text to go by.
+ * A row needs a little ink across the page, so specks of noise don't count.
+ */
+export function textLineHeight(mask, width, height) {
+  const minimumInk = Math.max(2, Math.round(width * 0.004))
+  const heights = []
+  let start = -1
+  for (let y = 0; y <= height; y += 1) {
+    let ink = 0
+    if (y < height) {
+      const row = y * width
+      for (let x = 0; x < width && ink < minimumInk; x += 1) ink += mask[row + x]
+    }
+    const hasInk = ink >= minimumInk
+    if (hasInk && start === -1) start = y
+    if (!hasInk && start !== -1) {
+      const lineHeight = y - start
+      if (lineHeight >= 4 && lineHeight <= height / 8) heights.push(lineHeight)
+      start = -1
+    }
+  }
+  if (heights.length < 3) return 0
+  heights.sort((a, b) => a - b)
+  return heights[Math.floor(heights.length / 2)]
+}

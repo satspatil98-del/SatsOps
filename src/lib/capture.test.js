@@ -193,3 +193,64 @@ describe('extractItems: the bundled sample email', () => {
     expect(flagCodes(items[3])).toEqual(['relative-date'])
   })
 })
+
+describe('extractItems: email screenshots from a phone', () => {
+  // Made up. Read from a dark-mode screenshot: the status bar first, a raised
+  // "th" read as a mark, and lines that only add details to the talk.
+  const PHONE_EMAIL = `9:41 © ul ul = @
+Guest Talk | Northwind Labs
+Placement Cell Yesterday
+To Placement Cell, + 3
+Dear All,
+Northwind Labs will conduct a Guest Talk on 15th January 2027,
+at 11:15 AM
+Venue: 204
+Registration Link: Fill in form (Deadline: 14" January 2027, 6
+PM)
+Reporting Time: 15™ January 2027, at 11:00 AM
+Dress Code: Formals
+Regards,
+Placement Cell`
+
+  it('finds the talk and the sign-up deadline, not the reporting time', () => {
+    const items = extract(PHONE_EMAIL)
+    expect(items.map(({ type, title, date, startTime, location, category }) => ({ type, title, date, startTime, location, category }))).toEqual([
+      { type: 'event', title: 'Northwind Labs Guest Talk', date: '2027-01-15', startTime: '11:15', location: '204', category: 'Placements' },
+      { type: 'task', title: 'Fill in the registration form', date: '2027-01-14', startTime: '18:00', location: null, category: 'Placements' },
+    ])
+    expect(items[0].flags).toEqual([])
+  })
+
+  it('reads a raised "th" that OCR turned into a mark', () => {
+    for (const day of ['19!"', '19™', '19"', '19 th', "19'"]) {
+      expect(extract(`Seminar on ${day} December 2026`).map((item) => item.date)).toEqual(['2026-12-19'])
+    }
+  })
+
+  it('ignores the clock in a phone’s status bar, but not a time that starts a line', () => {
+    expect(extract('9:41 ul = @\nTeam meeting on 18 December 2026')[0].startTime).toBeNull()
+    expect(extract('10:30 Team call\n18 December 2026')[0].startTime).toBe('10:30')
+  })
+
+  it('names who runs an event: "A will be conducted by B" and "B will host A"', () => {
+    const passive = extract('This is to inform you that a Pre-Placement Talk will be conducted by Fabrikam on 18 December 2026 at 4 PM in Room 12.')
+    expect(passive[0]).toMatchObject({ type: 'event', title: 'Fabrikam Pre-Placement Talk', startTime: '16:00', location: 'Room 12' })
+    expect(extract('Dear all, Contoso Labs will host a webinar on 18 December 2026.')[0].title).toBe('Contoso Labs webinar')
+    expect(extract('We will conduct a mock interview on 18 December 2026 at 4 PM.')[0].title).toBe('Mock interview')
+  })
+
+  it('keeps a bracketed deadline from turning an event into a task', () => {
+    expect(extract('Workshop on 18 December 2026 (registration deadline: 16 December 2026)')[0]).toMatchObject({
+      type: 'event',
+      title: 'Workshop',
+      date: '2026-12-18',
+    })
+  })
+
+  it('ends the venue and the title where the next labelled detail starts', () => {
+    expect(extract('Team meeting on 18 December 2026\nVenue: 312 Dress Code: Formals')[0]).toMatchObject({
+      title: 'Team meeting',
+      location: '312',
+    })
+  })
+})
