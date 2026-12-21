@@ -98,9 +98,14 @@ npx @bubblewrap/cli@1.28.1 build
 How version 1.0.0 was built: the same Bubblewrap template, generated from `twa-manifest.json` with the icons taken from
 a local copy of the built site, then `./gradlew bundleRelease assembleRelease` on JDK 17, the bundle signed with
 `jarsigner` and the APK aligned with `zipalign` and signed with `apksigner`. `aapt2 dump badging` confirms package
-`com.satsops.app`, version code 1 and target SDK 36. It was built again on 19 December with the new logo (same version code, as
-nothing had been uploaded yet); give `apksigner` the password file once (`--ks-pass` only), as it reads a file named
-twice line by line.
+`com.satsops.app`, version code 1 and target SDK 36. It was built again on 19 December with the new logo, and on
+21 December with notifications switched on for reminders (same version code both times, as nothing had been uploaded
+yet); give `apksigner` the password file once (`--ks-pass` only), as it reads a file named twice line by line.
+
+**Notifications (reminders):** `enableNotifications` is `true` in `twa-manifest.json`, so the app passes the website's
+reminders to Android as its own notifications, with the white SatsOps mark (`ic_notification_icon`, drawn from
+`icons/icon-monochrome-512.png`) in the status bar. It adds the `POST_NOTIFICATIONS` permission, which Android 13 and
+later ask about only when someone taps **Turn on** under Settings → Reminders. `aapt2 dump badging` lists it.
 
 ## Store listing
 

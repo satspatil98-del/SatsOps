@@ -11,10 +11,11 @@
   "navigationDividerColor": "#E4E4E7",
   "navigationDividerColorDark": "#27272A",
   "backgroundColor": "#F7F7F8",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/SatsOps/",
   "iconUrl": "https://satspatil98-del.github.io/SatsOps/icons/icon-512.png",
   "maskableIconUrl": "https://satspatil98-del.github.io/SatsOps/icons/icon-maskable-512.png",
+  "monochromeIconUrl": "https://satspatil98-del.github.io/SatsOps/icons/icon-monochrome-512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./satsops-upload.keystore",
