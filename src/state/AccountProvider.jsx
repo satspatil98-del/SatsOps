@@ -11,6 +11,8 @@ import {
 } from '../services/accountService.js'
 import { createAccountData, hasAccountData } from '../services/appDataService.js'
 import { isAccountsEnabled, restoreSession, signInWithGoogle, signOut as signOutSession, watchAccount } from '../services/authService.js'
+import { unsubscribeDevice } from '../services/pushService.js'
+import { forgetThisDevice, markRemindersOff, startReminders, stopReminders } from '../services/reminderService.js'
 import { forgetAccount, readAccountDb, readLastAccount, selectStorageAccount, writeLastAccount } from '../services/storage.js'
 import {
   flushSync,
@@ -32,6 +34,20 @@ const FIRST_SYNC_WAIT_MS = 2_000
 const SIGN_OUT_FLUSH_MS = 4_000
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Signing out stops reminders on this device, so a shared phone or laptop
+ * doesn't keep showing someone else's. If the account can't be told (offline),
+ * the browser still drops the subscription and the next send forgets it.
+ */
+async function forgetDeviceOnSignOut(accountId) {
+  try {
+    const remaining = await forgetThisDevice()
+    if (remaining === 0) await markRemindersOff(accountId)
+  } catch {
+    await unsubscribeDevice().catch(() => {})
+  }
+}
 
 /**
  * Who is signed in, and whether their planner is in sync. `status` is:
@@ -100,9 +116,18 @@ export function AccountProvider({ children }) {
 
   // Signed out here or in another tab: stop syncing (the planner stays on this device).
   useEffect(() => {
-    if (session.status !== 'signed-in') stopSync()
+    if (session.status !== 'signed-in') {
+      stopSync()
+      stopReminders()
+    }
   }, [session.status])
-  useEffect(() => () => stopSync(), [])
+  useEffect(
+    () => () => {
+      stopSync()
+      stopReminders()
+    },
+    [],
+  )
 
   /** `{ loginHint }` signs in as a known email; `{ chooseAccount: true }` shows Google's account list. */
   const signIn = useCallback(async ({ loginHint, chooseAccount = false } = {}) => {
@@ -118,9 +143,11 @@ export function AccountProvider({ children }) {
 
   const signOut = useCallback(async () => {
     try {
+      await Promise.race([forgetDeviceOnSignOut(accountRef.current.id), wait(SIGN_OUT_FLUSH_MS)])
       await Promise.race([flushSync(), wait(SIGN_OUT_FLUSH_MS)]) // send the last changes while still signed in
       await signOutSession()
       stopSync()
+      stopReminders()
       selectStorageAccount(null)
       setSession({ status: 'signed-out', account: null, error: null })
       notify({ title: 'Signed out', description: 'Your planner is still saved on this device.', icon: LogOut })
@@ -138,13 +165,16 @@ export function AccountProvider({ children }) {
   const deleteAccount = useCallback(async () => {
     const account = accountRef.current
     stopSync()
+    stopReminders()
     try {
       await deleteAccountRecord()
     } catch (error) {
       startSync(account.id)
+      startReminders(account.id)
       notify({ title: 'Your account wasn’t deleted', description: error.message, tone: 'danger' })
       return false
     }
+    await unsubscribeDevice().catch(() => {}) // its devices and reminders went with the account
     await signOutSession().catch(() => {}) // the login no longer exists; this only clears this device
     selectStorageAccount(null)
     forgetAccount(account.id, account.email)
@@ -173,6 +203,7 @@ export function AccountProvider({ children }) {
     recordVisit(account.id).catch(() => {}) // best effort: only the owner's "last seen" column
     const hadPlanner = await hasAccountData(account.id)
     const firstSync = startSync(account.id)
+    startReminders(account.id)
     if (hadPlanner) {
       // Open with the latest copy if it comes quickly; otherwise the page updates when it lands.
       await Promise.race([firstSync, wait(FIRST_SYNC_WAIT_MS)])

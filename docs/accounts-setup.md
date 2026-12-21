@@ -6,7 +6,7 @@ Until it is done, the live app works as before: no sign-in, sample data, everyth
 
 **What you will hand over at the end:** two values, the **Project URL** and the **publishable key**. Both are public by design: they ship inside the web page, and the database rules (Row-Level Security) decide what anyone can read or write.
 
-**Already set up sign-in before?** Run `supabase/schema.sql` again whenever this guide or the app asks: it adds what is new (sync, then **Delete my account**) and keeps everything else. See [Turning on sync](#turning-on-sync) and [Turning on Delete my account](#turning-on-delete-my-account).
+**Already set up sign-in before?** Run `supabase/schema.sql` again whenever this guide or the app asks: it adds what is new (sync, then **Delete my account**, then reminders) and keeps everything else. See [Turning on sync](#turning-on-sync), [Turning on Delete my account](#turning-on-delete-my-account) and, for reminders (which also need a small function), [reminders-setup.md](reminders-setup.md).
 
 **Never share or commit:** the Supabase `service_role` / secret key, the database password, or the Google **client secret**. The client secret goes only into Supabase (step 3).
 

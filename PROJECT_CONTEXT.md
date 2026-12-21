@@ -165,10 +165,15 @@ satsops/
 ├── docs/screenshots/             # Older reference screenshots (the README uses docs/play/)
 ├── docs/brand/                   # The logo (the user's design): satsops-mark.png and satsops-logo.png, the masters every icon is drawn from
 ├── docs/accounts-setup.md        # Supabase + Google sign-in setup, step by step
-├── supabase/schema.sql           # profiles + feedback tables and their Row-Level Security
+├── docs/reminders-setup.md       # Turning on reminders: schema.sql again + the send-reminders function
+├── supabase/schema.sql           # profiles, feedback, planners, push_subscriptions and reminders, their
+│                                 # Row-Level Security and functions, and the every-minute reminders job
+├── supabase/functions/send-reminders/  # Edge Function: sends due reminders as Web Push (no libraries)
 ├── public/
 │   ├── favicon.png               # The logo's mark, 64 px (browser tab, public pages)
-│   ├── icons/                    # Installed-app icons (192, 512, maskable 512, Apple 180), from docs/brand/
+│   ├── icons/                    # Installed-app icons (192, 512, maskable 512, Apple 180, monochrome 512),
+│   │                             # badge-96.png (the notification's status-bar icon), from docs/brand/
+│   ├── sw.js                     # Service worker: shows reminders and opens the right page; never caches
 │   ├── og-image.png              # 1200×630 link-preview card (WhatsApp, LinkedIn …)
 │   ├── privacy.html              # Privacy policy (static; Google needs it to publish the sign-in)
 │   ├── samples/                  # exam-email.png ("Try a sample email") and
@@ -190,7 +195,7 @@ satsops/
     │   │                         # SplashScreen
     │   ├── feedback/             # FeedbackButton (sidebar), FeedbackDialog, RatingInput
     │   ├── ui/                   # Button, IconButton, Card, CardLink, Badge, ProgressBar,
-    │   │                         # SegmentedControl, MenuButton, Avatar, EmptyState,
+    │   │                         # SegmentedControl, MenuButton, Avatar, EmptyState, Switch,
     │   │                         # Dialog, ConfirmDialog, FormControls (Field, TextInput, TextArea,
     │   │                         # SelectInput), formStyles.js, buttonStyles.js, toast/
     │   ├── gamification/         # LevelBadge, XpBar, AchievementTile, achievementIcons
@@ -214,18 +219,20 @@ satsops/
     │   ├── timetable/            # TimetablePage, components/ (EventsList, WeeklyTimetable)
     │   ├── shopping/             # ShoppingPage (Cart Compass), components/ (ToBuyView, ShoppedView …)
     │   ├── expenses/             # ExpensesPage (Burn Rate), components/ (MonthSwitcher, TopSpendsCard, SpendHistory)
-    │   ├── settings/             # SettingsPage (account card, sync row with Sync now, sign out, clear everything)
+    │   ├── settings/             # SettingsPage (account card, sync row with Sync now, sign out, clear everything),
+    │   │                         # SettingRow, RemindersCard
     │   ├── account/              # AccountGate, SignInScreen, OnboardingScreen, components/
     │   │                         # (AccountScreenLayout, GoogleLogo, PlannerPreview)
     │   └── shared/               # PlannedPage, NotFoundPage, RouteErrorPage
     ├── state/                    # AppDataProvider, appReducer, appDataContext, AccountProvider,
-    │                             # accountContext, hooks, useThemeClass
+    │                             # accountContext, hooks, useThemeClass, useReminders
     ├── services/                 # storage (localStorage), entity, appData (+ migrations), tasks,
     │                             # timetable, habits, xp, profile, ocrService (tesseract.js, lazy),
     │                             # documentService (picks a reader per file; pdfjs-dist, lazy),
     │                             # authService (Supabase Auth, lazy), accountService (profiles, feedback),
     │                             # cloudPlannerService (planners row), syncService (keeps both copies the same),
-    │                             # shoppingService, expensesService
+    │                             # shoppingService, expensesService, pushService (this device's
+    │                             # notifications), reminderService (uploads the reminder list)
     ├── data/seed.js (+ test)     # Realistic sample data, generated relative to today
     ├── hooks/                    # useNow, usePageTitle, useMediaQuery, useSwipe
     ├── lib/                      # Pure logic + tests: gamification, streaks, dates, tasks,
@@ -233,7 +240,8 @@ satsops/
     │                             # achievements, cn;
     │                             # file readers (csv, zip, officeXml, xlsx, docx, pdfLayout),
     │                             # timetableImport, importDiff, ruledLines, imageInk, tableGrid;
-    │                             # account, feedback, plannerSync, syncStatus; money, shopping, expenses
+    │                             # account, feedback, plannerSync, syncStatus; money, shopping, expenses;
+    │                             # reminders
     └── test/                     # setup.js, renderApp.jsx, fakeToday.js, addMenu.js, dashboard.js, fixtures/
 ```
 
@@ -309,7 +317,7 @@ satsops/
 | 5 | Full gamification: achievement engine, Achievements page, level-up moments | Planned |
 | 6 | Supabase: auth, multi-user, onboarding by occupation, Postgres + RLS, data migration | 🚧 **6a pulled forward** 12 Dec 2026: Google sign-in, setup screen, feedback (live and confirmed on a phone). **6b** 12 Dec 2026: planner sync between devices (live; the user's two-browser check is not passing yet, being diagnosed). Profile editing still planned |
 | 7 | Smart Capture v2: AI extraction via a server function for messy photos, scans and handwriting, behind the same review step (file import itself moved to Phase 3) | Planned |
-| 8 | Notifications (in-app, then browser push) and weekly productivity reports | Planned |
+| 8 | Notifications (in-app, then browser push) and weekly productivity reports | 🚧 **Reminders pulled forward** 21 Dec 2026 (browser push before exams, events, meetings and classes; see §8). Weekly reports still planned |
 | 9 | Apps: installable web app (PWA, works offline), later App Store and Play Store builds from the same code (Capacitor) | Future. Deferred by the user on 11 Dec 2026 to focus on features |
 
 **Added outside the phases:** **Cart Compass**, a shopping list by priority (requested 19 Dec 2026, built the same day; see §8). A monthly budget was offered and deferred by the user ("no need as of now").
@@ -510,6 +518,16 @@ Requested by the user before 3c: a link to share with friends that asks them to 
   - **Drifting aurora** behind every page (`SkyBackdrop`): three soft lights in the period's colours that drift slowly, over the existing gradients and grain.
   - All motion (clouds, stars, aurora) runs only when the device allows motion. Pure CSS and SVG, no images and no new packages. 333 tests; main bundle 184 KB gzipped.
 
+### Reminders before exams, events and meetings (21 Dec 2026)
+Requested by the user: a notification half an hour before each event or meeting. Approved as proposed ("Build reminders"): 30 minutes by default, classes off unless switched on, turned on per device.
+- **Settings → Reminders** (only when signed in, and only once the Supabase part is set up): **Turn on** asks the browser for permission and gives this device a notification address. Then **When** (10, 15 or 30 minutes, or 1 hour before; shared by every device of the account), **Classes too** (off by default), **Send a test** and **Turn off**. On iPhone and iPad in Safari the card explains Add to Home Screen first (Apple allows notifications only there); if notifications are blocked it says how to allow them. No dead buttons: each state shows only what works.
+- **What's reminded:** every exam and event with a start time that hasn't started yet, and, with Classes too, each class session over the next four weeks (300 at most). The notification says what it is and when ("In 30 minutes · 2:15 pm – 3:15 pm · Room 312"; "Exam ·" first for exams). Tapping it opens My Schedule on that day.
+- **How it works:** the app works out the list from the planner on the device (`lib/reminders.js`, pure) and sends it to the account about 3 s after a change, every hour, and when reminders are turned on (`services/reminderService.js`). Supabase keeps it in `reminders`, with each device in `push_subscriptions` (`supabase/schema.sql`: own rows only, through `security definer` functions; no direct table access). Every minute a `pg_cron` job calls the **send-reminders** Edge Function (`supabase/functions/send-reminders/`), which claims what's due and sends it as Web Push, encrypted for each device (VAPID and aes128gcm written with WebCrypto, no libraries), and forgets devices the push service no longer knows. It makes its signing keys on its first run and keeps them in a private schema; the app reads only the public half.
+- **This device:** `public/sw.js`, a service worker that only shows notifications and opens the right page. It never caches, so every deploy still reaches everyone straight away. `services/pushService.js` handles permission and the subscription; signing out or deleting the account turns this device's reminders off too, and the last device turning off marks the account's reminders off.
+- **New parts:** `components/ui/Switch.jsx`, `features/settings/SettingRow.jsx` (moved out of SettingsPage) and `RemindersCard.jsx`, `state/useReminders.js`, and a white status-bar badge and monochrome icon drawn from the logo. The choices live in `profile.reminders` (no schema change).
+- **Setup (the user, once):** run `schema.sql` again and deploy the function with JWT verification off (`docs/reminders-setup.md`). Until then the card stays hidden and nothing else changes. The Google Play app needs a new build with notifications switched on.
+- **Quality checks:** 687 tests (17 for the list and wording, 13 for the upload service, 6 for the device side, 13 for the card, 10 for the function, including the RFC 8291 test vector). The SQL was run twice in Postgres (PGlite) with checks for each function and the clean-up. End to end: the real SQL behind a stand-in Data API, the real function in Deno and a stand-in push service that decrypted the message. In Chromium from `/SatsOps/` against a stand-in Supabase: turning on, the list sent and resent on changes, the test, a push shown by the real service worker with the icon and badge, tapping it opening My Schedule on that day, and turning off; at 390, 820 and 1440px, light and dark, with no errors or sideways scroll. (Chromium here can't reach Google's push service, so only the browser's own subscribe step was stood in for.)
+
 ### The user's logo (19 Dec 2026)
 The user designed SatsOps' logo (an S that climbs into an arrow, with calendar rings at the top and a clock in the lower loop, in a coral-to-blue gradient, with the wordmark "Sats" dark and "Ops" indigo) and asked for it in place of the orbit mark.
 - **Masters:** the mark and the whole logo cut out of the user's picture with a clean transparent edge (the clock face kept solid white so it reads on dark screens): `docs/brand/satsops-mark.png` and `docs/brand/satsops-logo.png`. Every size below is drawn from the mark.
@@ -648,6 +666,8 @@ Reported by the user: an exam added in one browser did not appear in another bro
 - [ ] **Burn Rate step 2: spends from bank SMS** (asked for by the user, later). A website or an iPhone can't read text messages. The Android app could, but only with native code and Google's approval ("SMS-based money management" is an allowed exception, reviewed case by case). A first step that needs no permission: share or paste a bank SMS into SatsOps and it fills in the amount and the shop (Web Share Target, paste parsing), always reviewed before saving.
 - [ ] **Burn Rate follow-ups (not requested yet):** a monthly budget or limit, export to a spreadsheet, and searching spends. Same-name grouping only: "Chai" and "Tea" stay separate.
 - [ ] **Cart Compass follow-ups (not requested yet):** a monthly budget (deferred by the user), a link to buy online, and sharing a list with someone. The sync limits above apply: the same item edited on two devices while both are offline keeps the newer edit.
+- [ ] **Reminders setup (the user):** run `supabase/schema.sql` again and deploy the `send-reminders` function with JWT verification off (`docs/reminders-setup.md`), then turn reminders on in Settings and send a test. Upload the Play build with notifications switched on.
+- [ ] **Reminders, limits:** a computer only gets them while the browser is running; a reminder for a time changed on a device that is offline goes out at the old time until the device is back online; reminders follow the device's clock and time zone when the list was made; a device that is offline when a reminder goes out gets it when it's back, unless the event has started by then. Possible later: a daily summary in the morning, reminders for tasks with a due time, and per-item "remind me" choices.
 - [ ] Free Supabase projects pause after 7 days without use and have no downloadable backups; restore from the dashboard, or move to a paid plan before a wider launch.
 - [ ] **Play Store (approved 19 Dec 2026):** the app bundle, listing and policy answers are ready (`docs/play-store.md`); Delete my account is built (the user runs `schema.sql` once more to switch it on). Still to do: the `satspatil98-del.github.io` repository with `assetlinks.json` (proof the site owns the app), then the Play app-signing fingerprint in it after the first upload. The user creates the Play developer account ($25, identity check), gives a support email for the listing and recruits about 15 testers for the 14-day closed test; then apply for production.
 - [ ] **Launch on Monday 21 Dec 2026:** before then, the user checks that the Google sign-in app is published ("In production", not Testing, or only listed test users can sign in), that Supabase's Site URL and redirect list include the live link, and tries the whole first-time journey with a Google account that has never used SatsOps, on a phone.
@@ -708,3 +728,4 @@ Reported by the user: an exam added in one browser did not appear in another bro
 | 2026-12-19 | Before sharing the link, at the user's request (only the owner may change the app; others only use and install it): a `LICENSE` that says **all rights reserved, not open source** (use and install only, no copying or reuse without written permission), and the README brought up to date (current features and screenshots, no Habits or Coming up, a Licence section). Only the owner can push, and only pushes to `main` publish (`deploy.yml`). The repository stays public because GitHub Pages on a free account needs a public repository. |
 | 2026-12-19 | **New logo** (the user's own design): an S that climbs into an arrow, with calendar rings and a clock. Used in the app's top bar and menu, the browser tab, the installed-app icons, the link preview, and the Google Play icon, banner and screenshots; masters in `docs/brand/`. The page description, link preview and web manifest stop mentioning habits. 628 tests; checked in Chromium at 390, 820 and 1440, light and dark. |
 | 2026-12-19 | **Play listing describes only what's built**: the short and full descriptions and the Data safety row no longer mention habits, streaks, goals or badges (Google can reject a listing that promises features the app lacks). The Android bundle and APK were built again with the new logo, signed with the same upload key. |
+| 2026-12-21 | **Reminders** (requested and approved by the user): a notification before each exam, event and meeting, 30 minutes before by default (10, 15, 30 or 60), and before classes if switched on, on every device where they're turned on in Settings. Web Push through a service worker that never caches, a `send-reminders` Supabase Edge Function run every minute by `pg_cron`, and two new tables; no new packages. Privacy policy, delete-account page and Play Data safety updated. Needs `schema.sql` again and the function deployed (`docs/reminders-setup.md`). |

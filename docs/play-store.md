@@ -16,7 +16,7 @@ Why a TWA and not a native or WebView app:
 | Package name | `com.satsops.app` (permanent: it can never change once uploaded) |
 | Version | 1.0.0 (version code 1) |
 | Target | Android 16 (API 36), runs on Android 7.0 (API 24) and later |
-| Android permissions | None for the user to grant (no notifications, location, camera or storage) |
+| Android permissions | Notifications only, asked when the user turns reminders on (no location, camera or storage) |
 | Android project | [`android/`](../android) |
 | Store graphics | [`docs/play/`](play) |
 
@@ -192,7 +192,9 @@ made by a script that opens a local copy of the built site at 360 × 640 and 3×
 - Is all user data encrypted in transit? **Yes** (HTTPS only)
 - Can users ask for their data to be deleted? **Yes** (the deletion link above)
 - Is any data **shared** with third parties? **No.** Supabase (database) and GitHub Pages (hosting) process data on
-  SatsOps' behalf as service providers, which Google does not count as sharing.
+  SatsOps' behalf as service providers, which Google does not count as sharing. Reminders travel through the phone's
+  own push service (Google's, for Chrome), encrypted so it can't read them.
+- Reminders' titles, times and places are part of the planner row above (App functionality).
 
 | Data type | Collected | Required or optional | Purposes |
 | --- | --- | --- | --- |
@@ -202,10 +204,11 @@ made by a script that opens a local copy of the built site at 360 × 640 and 3×
 | Personal info → Other info (setup answers: occupation, course or role, day start and end, time zone; Google profile photo link) | Yes | Required | App functionality, Personalization |
 | App activity → Other user-generated content (the planner: classes, exams, tasks, events, XP, shopping list) | Yes | Required | App functionality |
 | Financial info → Purchase history (Burn Rate: what the user notes they spent, the amount, the day and a note) | Yes | Optional | App functionality |
+| Device or other IDs (reminders: the notification address the browser gives each device that turns reminders on) | Yes | Optional | App functionality |
 | App activity → App interactions (time of the last visit) | Yes | Required | Analytics |
 | App activity → Other user-generated content (feedback: rating, comment, page, device type, app version) | Yes | Optional | App functionality, Analytics |
 | Photos and videos, Files and docs | **No**: read on the phone only, never uploaded | | |
-| Location, contacts, messages (SMS is never read), other financial info (no card or bank details, no credit score), health, audio, calendar, web history, device IDs, crash logs | No | | |
+| Location, contacts, messages (SMS is never read), other financial info (no card or bank details, no credit score), health, audio, the phone's calendar, web history, crash logs | No | | |
 
 ## Getting from upload to the store
 

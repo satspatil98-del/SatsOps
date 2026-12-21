@@ -12,6 +12,7 @@ import {
   xpForTask,
 } from '../lib/gamification.js'
 import { CURRENCIES, formatMoney, getCurrency } from '../lib/money.js'
+import { getReminderSettings, REMINDER_LEAD_OPTIONS } from '../lib/reminders.js'
 import { getCurrentStreak } from '../lib/streaks.js'
 import { getTodaysOccurrence, isRepeating, occurrenceXpId } from '../lib/repeat.js'
 import { isTaskDone } from '../lib/tasks.js'
@@ -590,6 +591,22 @@ export function AppDataProvider({ children }) {
     [notify, runExclusive],
   )
 
+  /**
+   * Change the account's reminder choices (`isOn`, `leadMinutes`, `includeClasses`).
+   * They live in the profile, so every device shares them. Resolves true when saved.
+   */
+  const setReminderSettings = useCallback(
+    (patch) =>
+      runExclusive('profile:reminders', async () => {
+        const reminders = { ...getReminderSettings(stateRef.current.profile), ...patch }
+        if (!REMINDER_LEAD_OPTIONS.includes(reminders.leadMinutes)) return false
+        dispatch({ type: 'profile/updated', profile: { reminders } })
+        await updateProfile({ reminders })
+        return true
+      }),
+    [runExclusive],
+  )
+
   const resetSampleData = useCallback(
     () =>
       runExclusive('data:reset', async () => {
@@ -634,6 +651,7 @@ export function AppDataProvider({ children }) {
       removeExpense,
       setTheme,
       setCurrency,
+      setReminderSettings,
       resetSampleData,
       startFresh,
     }),
@@ -660,6 +678,7 @@ export function AppDataProvider({ children }) {
       removeExpense,
       setTheme,
       setCurrency,
+      setReminderSettings,
       resetSampleData,
       startFresh,
     ],

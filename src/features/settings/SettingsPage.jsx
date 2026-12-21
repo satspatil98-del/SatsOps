@@ -36,24 +36,14 @@ import { CURRENCIES, getCurrency } from '../../lib/money.js'
 import { formatTime } from '../../lib/dates.js'
 import { describeSyncStatus } from '../../lib/syncStatus.js'
 import { useAccount, useAppActions, useProfile } from '../../state/hooks.js'
+import { RemindersCard } from './RemindersCard.jsx'
+import { SettingRow } from './SettingRow.jsx'
 
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'system', label: 'System', icon: Monitor },
 ]
-
-function SettingRow({ label, description, children }) {
-  return (
-    <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-ink">{label}</p>
-        {description && <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p>}
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
-  )
-}
 
 /** A setting that replaces data: the first click asks, the second does it. */
 function ConfirmActionRow({ label, description, warning, buttonLabel, confirmLabel, icon, onConfirm }) {
@@ -125,7 +115,7 @@ function AccountCard() {
         isOpen={isDeleting}
         onClose={() => setIsDeleting(false)}
         title="Delete your account?"
-        message={`This permanently deletes the SatsOps account for ${account.email}: your profile, your planner (classes, exams, tasks, habits, XP and shopping list) and any feedback you sent, on every device. It can’t be undone. Signing in with Google again later starts a new, empty account.`}
+        message={`This permanently deletes the SatsOps account for ${account.email}: your profile, your planner (classes, exams, tasks, XP, shopping list and spending), your reminders and any feedback you sent, on every device. It can’t be undone. Signing in with Google again later starts a new, empty account.`}
         confirmLabel="Delete my account"
         onConfirm={deleteAccount}
       />
@@ -211,9 +201,11 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Settings" description="Your account, the app, appearance, currency, profile and your data." />
+      <PageHeader title="Settings" description="Your account, reminders, the app, appearance, currency, profile and your data." />
 
       <AccountCard />
+
+      {isSignedIn && <RemindersCard />}
 
       <InstallCard />
 
