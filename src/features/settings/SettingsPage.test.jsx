@@ -52,7 +52,8 @@ describe('Settings: Install the app', () => {
   it('when the browser offers it, Install app opens its dialog; saying no leaves the menu hint', async () => {
     await openSettings()
     const offer = offerInstall('dismissed')
-    fireEvent.click(within(installCard()).getByRole('button', { name: 'Install app' }))
+    // The card may still be connecting to the offer's store right after the page appears.
+    fireEvent.click(await within(installCard()).findByRole('button', { name: 'Install app' }))
     expect(offer.prompt).toHaveBeenCalledOnce()
     await waitFor(() => expect(within(installCard()).queryByRole('button', { name: 'Install app' })).toBeNull())
     expect(within(installCard()).getByText(/choose Install app or Add to Home screen/)).toBeTruthy()
@@ -61,7 +62,7 @@ describe('Settings: Install the app', () => {
   it('once installed, says so', async () => {
     await openSettings()
     const offer = offerInstall('accepted')
-    fireEvent.click(within(installCard()).getByRole('button', { name: 'Install app' }))
+    fireEvent.click(await within(installCard()).findByRole('button', { name: 'Install app' }))
     expect(offer.prompt).toHaveBeenCalledOnce()
     act(() => window.dispatchEvent(new Event('appinstalled')))
     expect(within(installCard()).getByRole('status').textContent).toBe('Installed')
